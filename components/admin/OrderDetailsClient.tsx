@@ -34,6 +34,7 @@ import type { CustomerRisk } from "@/lib/customerRisk"
 import OrderItemsEditorModal from "@/components/admin/OrderItemsEditorModal"
 import ApplyDiscountModal from "@/components/admin/ApplyDiscountModal"
 import OrderMessages from "@/components/store/OrderMessages"
+import ExchangePanel from "@/components/admin/ExchangePanel"
 import { cn } from "@/lib/utils"
 import { DIVISIONS, getDistricts, getAreaSuggestions } from "@/lib/bangladeshAddress"
 
@@ -507,6 +508,9 @@ export default function OrderDetailsClient({
               <h1 className="text-xl sm:text-2xl font-black tracking-tight text-zinc-900 font-mono">
                 {order.orderNumber}
               </h1>
+              {order.orderType === "EXCHANGE" && (
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-violet-600 text-white">EXCHANGE</span>
+              )}
               <span
                 className={cn(
                   "px-2.5 py-0.5 rounded-full text-xs font-bold border",
@@ -562,6 +566,8 @@ export default function OrderDetailsClient({
           )}
         </div>
       </div>
+
+      <ExchangePanel order={{ ...initialOrder, status: order.status }} windowDays={initialOrder.exchangeWindowDays ?? 7} />
 
       {/* Manual WhatsApp Notification Banner if triggered */}
       {pendingWaLink && (

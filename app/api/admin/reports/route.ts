@@ -33,7 +33,9 @@ export async function GET(req: Request) {
       },
     })
 
-    const totalOrders = orders.length
+    // Exchange orders only carry the extra money (price difference + delivery),
+    // so they count toward revenue but are not extra sales/orders.
+    const totalOrders = orders.filter((o) => o.orderType !== "EXCHANGE").length
     const totalRevenue = orders.reduce((sum, o) => sum + Number(o.total), 0)
     const averageOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0
 
@@ -81,6 +83,7 @@ export async function GET(req: Request) {
     // Top 10 Products
     const productStats: Record<string, { name: string; units: number; revenue: number }> = {}
     orders.forEach((o) => {
+      if (o.orderType === "EXCHANGE") return
       o.items.forEach((item) => {
         if (!productStats[item.productId]) {
           productStats[item.productId] = { name: item.productName, units: 0, revenue: 0 }
@@ -119,7 +122,8 @@ export async function GET(req: Request) {
       const subtotal = Number(o.subtotal || 0)
       const discount = Number(o.discount || 0)
       netRevenue += Math.max(0, subtotal - discount)
-      for (const item of o.items) {
+      // An exchange swaps one unit for another; the sale was already costed on the original order.
+      for (const item of o.orderType === "EXCHANGE" ? [] : o.items) {
         totalCOGS += Number(item.quantity) * Number(item.variant?.costPrice || 0)
       }
     }

@@ -97,7 +97,7 @@ export default async function AnalyticsPage() {
     prisma.order.aggregate({ where: { createdAt: { gte: d30 }, status: { not: "CANCELLED" } }, _sum: { total: true } }).catch(() => ({ _sum: { total: 0 } })),
     prisma.order.aggregate({ where: { createdAt: { gte: d90 }, status: { not: "CANCELLED" } }, _sum: { total: true } }).catch(() => ({ _sum: { total: 0 } })),
 
-    prisma.order.aggregate({ where: { createdAt: { gte: d30 }, status: { not: "CANCELLED" } }, _avg: { total: true }, _count: true }).catch(() => ({ _avg: { total: 0 }, _count: 0 })),
+    prisma.order.aggregate({ where: { createdAt: { gte: d30 }, status: { not: "CANCELLED" }, orderType: { not: "EXCHANGE" } }, _avg: { total: true }, _count: true }).catch(() => ({ _avg: { total: 0 }, _count: 0 })),
 
     prisma.user.count({ where: { role: "CUSTOMER", createdAt: { gte: d30 } } }).catch(() => 0),
     prisma.user.count({ where: { role: "CUSTOMER" } }).catch(() => 0),

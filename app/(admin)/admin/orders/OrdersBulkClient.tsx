@@ -33,6 +33,7 @@ const RISK_COLORS: Record<string, string> = {
 type Order = {
   id: string
   orderNumber: string
+  orderType?: string
   shippingName: string
   shippingPhone?: string
   shippingAddress?: string
@@ -318,6 +319,9 @@ export default function OrdersBulkClient({
                         <span className="font-mono font-bold text-zinc-900 group-hover:text-amber-600 transition-colors">
                           {order.orderNumber}
                         </span>
+                        {order.orderType === "EXCHANGE" && (
+                          <span className="mt-0.5 w-fit rounded-full bg-violet-600 px-2 py-0.5 text-[10px] font-bold text-white">EXCHANGE</span>
+                        )}
                         <span className="text-[11px] text-zinc-400 mt-0.5 whitespace-nowrap">
                           {new Date(order.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}{" "}
                           · {new Date(order.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}

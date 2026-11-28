@@ -46,11 +46,11 @@ export default async function DashboardPage() {
     recentOrders,
   ] = await Promise.all([
     // Today's orders count
-    prisma.order.count({ where: { createdAt: { gte: today } } }).catch(() => 0),
+    prisma.order.count({ where: { createdAt: { gte: today }, orderType: { not: "EXCHANGE" } } }).catch(() => 0),
     // Yesterday's orders count
-    prisma.order.count({ where: { createdAt: { gte: yesterday, lt: today } } }).catch(() => 0),
+    prisma.order.count({ where: { createdAt: { gte: yesterday, lt: today }, orderType: { not: "EXCHANGE" } } }).catch(() => 0),
     // Orders needing action
-    prisma.order.count({ where: { status: { in: ["PENDING", "CONFIRMED"] } } }).catch(() => 0),
+    prisma.order.count({ where: { status: { in: ["PENDING", "CONFIRMED"] }, orderType: { not: "EXCHANGE" } } }).catch(() => 0),
     // Total customers
     prisma.user.count({ where: { role: "CUSTOMER" } }).catch(() => 0),
     // Customers joined today
@@ -80,7 +80,7 @@ export default async function DashboardPage() {
     }).catch(() => ({ _sum: { total: 0 } })),
     // Revenue 30d
     prisma.order.aggregate({
-      where: { createdAt: { gte: thirtyDaysAgo }, status: { not: "CANCELLED" } },
+      where: { createdAt: { gte: thirtyDaysAgo }, status: { not: "CANCELLED" }, orderType: { not: "EXCHANGE" } },
       _sum: { total: true },
       _count: { id: true },
     }).catch(() => ({ _sum: { total: 0 }, _count: { id: 0 } })),

@@ -69,6 +69,7 @@ export async function POST(req: NextRequest) {
       recipient_address: fullAddress,
       cod_amount: codAmount,
       note: order.note ?? undefined,
+      exchange: order.orderType === "EXCHANGE",
     })
 
     // Upsert delivery record

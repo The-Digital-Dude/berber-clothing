@@ -26,6 +26,9 @@ export interface SteadfastOrder {
   recipient_address: string
   cod_amount: number
   note?: string
+  // true books an exchange parcel: the rider delivers this one and brings
+  // back the item being exchanged (Steadfast create_order `exchange` field).
+  exchange?: boolean
 }
 
 export interface SteadfastConsignment {

@@ -288,6 +288,13 @@ model Order {
   guestEmail      String?
   codCallNote     String?       // admin note from COD verification call
   tags            String?       // comma-separated admin tags on the order
+
+  // Exchange orders: a replacement parcel sent for an already-delivered order
+  // (e.g. customer wants size 36 instead of 34). REGULAR for every normal order.
+  orderType             String   @default("REGULAR") // REGULAR | EXCHANGE
+  parentOrderId         String?  // the delivered order this exchange replaces an item of
+  exchangeSourceItemId  String?  // OrderItem on the parent that is coming back
+  exchangeReturnStatus  String?  // PENDING_PICKUP | RECEIVED_RESTOCKED | RECEIVED_DAMAGED
   
   // Reseller Dropship details
   isResellerOrder       Boolean       @default(false)

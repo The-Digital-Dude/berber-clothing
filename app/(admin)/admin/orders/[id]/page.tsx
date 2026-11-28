@@ -12,7 +12,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
       address: true,
       items: {
         include: {
-          product: { include: { images: true } }
+          product: { include: { images: true, variants: { orderBy: { size: "asc" } } } }
         }
       },
       payment: true,
@@ -25,12 +25,25 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
     notFound()
   }
 
+  const [exchanges, parentOrder, windowSetting] = await Promise.all([
+    prisma.order.findMany({
+      where: { parentOrderId: order.id },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, orderNumber: true, status: true, exchangeSourceItemId: true, exchangeReturnStatus: true },
+    }).catch(() => []),
+    order.parentOrderId
+      ? prisma.order.findUnique({ where: { id: order.parentOrderId }, select: { id: true, orderNumber: true } }).catch(() => null)
+      : Promise.resolve(null),
+    prisma.setting.findUnique({ where: { key: "exchange_window_days" } }).catch(() => null),
+  ])
+  const exchangeWindowDays = Number(windowSetting?.value) > 0 ? Number(windowSetting!.value) : 7
+
   // No automatic Steadfast check on page load -- it's a real network-fraud
   // API call, so it only ever runs when the admin clicks "Fraud Check" /
   // "Re-check Fraud Score" in OrderDetailsClient.
   return (
     <div className="mx-auto max-w-7xl w-full">
-      <OrderDetailsClient initialOrder={serialize(order)} />
+      <OrderDetailsClient initialOrder={serialize({ ...order, exchanges, parentOrder, exchangeWindowDays })} />
     </div>
   )
 }

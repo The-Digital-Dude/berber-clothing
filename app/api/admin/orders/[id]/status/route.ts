@@ -24,6 +24,15 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       }
     }
 
+    // Exchange orders hold the replacement size's stock from creation, so
+    // cancelling one by any path must release it (regular orders never did).
+    const before = status === "CANCELLED"
+      ? await prisma.order.findUnique({
+          where: { id },
+          select: { status: true, orderType: true, items: { select: { variantId: true, quantity: true } } },
+        })
+      : null
+
     const order = await prisma.order.update({
       where: { id },
       data: updateData,
@@ -33,6 +42,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         reseller: true,
       },
     })
+
+    if (before?.orderType === "EXCHANGE" && before.status !== "CANCELLED") {
+      for (const it of before.items) {
+        await prisma.productVariant.update({ where: { id: it.variantId }, data: { stock: { increment: it.quantity } } })
+      }
+    }
 
     // Gateway payments trigger the referral reward from their own
     // success/callback route (payment is the real "this order is genuine"
