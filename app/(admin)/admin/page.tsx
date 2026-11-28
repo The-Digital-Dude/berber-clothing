@@ -4,7 +4,7 @@ import RevenueChart from "@/components/admin/RevenueChart"
 import {
   ShoppingCart, Users, Package, TrendingUp, Clock,
   RotateCcw, ArrowUpRight, ChevronRight, PlusCircle,
-  MessageSquare, ArrowDownRight, Sparkles, CheckCircle2, ShieldAlert
+  MessageSquare, ArrowDownRight, Sparkles, CheckCircle2, ShieldAlert, Wallet
 } from "lucide-react"
 
 export const dynamic = "force-dynamic"
@@ -44,6 +44,8 @@ export default async function DashboardPage() {
     revenue30dAggr,
     revenuePrior30dAggr,
     recentOrders,
+    exchangesAwaitingReturn,
+    exchangeRefundsOwed,
   ] = await Promise.all([
     // Today's orders count
     prisma.order.count({ where: { createdAt: { gte: today }, orderType: { not: "EXCHANGE" } } }).catch(() => 0),
@@ -98,6 +100,14 @@ export default async function DashboardPage() {
         items: { take: 1, select: { productName: true } },
       },
     }).catch(() => []),
+    // Exchanges where the worn item hasn't come back yet
+    prisma.order.count({ where: { orderType: "EXCHANGE", exchangeReturnStatus: "PENDING_PICKUP", status: { not: "CANCELLED" } } }).catch(() => 0),
+    // Exchanges where a price-difference refund is still owed to the customer
+    prisma.order.aggregate({
+      where: { orderType: "EXCHANGE", exchangeRefundAmount: { gt: 0 }, exchangeRefundPaidAt: null, status: { not: "CANCELLED" } },
+      _sum: { exchangeRefundAmount: true },
+      _count: { id: true },
+    }).catch(() => ({ _sum: { exchangeRefundAmount: 0 }, _count: { id: 0 } })),
   ])
 
   // Revenue chart by day
@@ -171,6 +181,24 @@ export default async function DashboardPage() {
       text: `${lowStockCount} variant${lowStockCount > 1 ? "s" : ""} low on inventory`,
       badgeColor: "bg-orange-100 text-orange-800 border-orange-200",
       pillBg: "bg-orange-50/80 hover:bg-orange-100/80 border-orange-200 text-orange-900",
+    },
+    exchangesAwaitingReturn > 0 && {
+      href: "/admin/orders?type=awaiting-return",
+      icon: RotateCcw,
+      label: "Exchanges",
+      count: exchangesAwaitingReturn,
+      text: `${exchangesAwaitingReturn} exchange${exchangesAwaitingReturn > 1 ? "s" : ""} waiting for the worn item`,
+      badgeColor: "bg-fuchsia-100 text-fuchsia-800 border-fuchsia-200",
+      pillBg: "bg-fuchsia-50/80 hover:bg-fuchsia-100/80 border-fuchsia-200 text-fuchsia-900",
+    },
+    exchangeRefundsOwed._count.id > 0 && {
+      href: "/admin/orders?type=refund-owed",
+      icon: Wallet,
+      label: "Refunds",
+      count: exchangeRefundsOwed._count.id,
+      text: `৳${Math.round(Number(exchangeRefundsOwed._sum.exchangeRefundAmount || 0)).toLocaleString()} exchange refund${exchangeRefundsOwed._count.id > 1 ? "s" : ""} owed to customers`,
+      badgeColor: "bg-amber-100 text-amber-800 border-amber-200",
+      pillBg: "bg-amber-50/80 hover:bg-amber-100/80 border-amber-200 text-amber-900",
     },
     pendingReturns > 0 && {
       href: "/admin/returns",

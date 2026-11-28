@@ -17,6 +17,7 @@ export default async function OrdersPage({
     status?: string
     paymentMethod?: string
     courier?: string
+    type?: string
     page?: string
     limit?: string
   }>
@@ -26,6 +27,7 @@ export default async function OrdersPage({
   const status = params.status || ""
   const paymentMethod = params.paymentMethod || ""
   const courier = params.courier || ""
+  const type = params.type || ""
   const page = Math.max(1, parseInt(params.page || "1", 10))
   const limit = Math.max(10, Math.min(100, parseInt(params.limit || "20", 10)))
   const skip = (page - 1) * limit
@@ -46,6 +48,14 @@ export default async function OrdersPage({
     ...(status ? { status } : {}),
     ...(paymentMethod ? { paymentMethod } : {}),
     ...(courier ? { delivery: { courier } } : {}),
+    // Exchange views: all exchanges / worn item not back yet / refund still owed
+    ...(type === "exchange" ? { orderType: "EXCHANGE" } : {}),
+    ...(type === "awaiting-return"
+      ? { orderType: "EXCHANGE", exchangeReturnStatus: "PENDING_PICKUP", status: { not: "CANCELLED" } }
+      : {}),
+    ...(type === "refund-owed"
+      ? { orderType: "EXCHANGE", exchangeRefundAmount: { gt: 0 }, exchangeRefundPaidAt: null, status: { not: "CANCELLED" } }
+      : {}),
   }
 
   // Parallel server-side data fetching
@@ -216,10 +226,11 @@ export default async function OrdersPage({
           currentStatus={status}
           currentPayment={paymentMethod}
           currentCourier={courier}
+          currentType={type}
           statusCounts={statusCounts}
         />
         <OrdersBulkClient
-          key={`orders-${page}-${limit}-${search}-${status}-${paymentMethod}-${courier}`}
+          key={`orders-${page}-${limit}-${search}-${status}-${paymentMethod}-${courier}-${type}`}
           orders={serializedOrders as any}
         />
         <div className="p-4 border-t border-zinc-100 bg-zinc-50/40">

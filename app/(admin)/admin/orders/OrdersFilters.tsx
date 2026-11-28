@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useTransition } from "react"
-import { Search, X, Truck, CreditCard, Loader2 } from "lucide-react"
+import { Search, X, Truck, CreditCard, Loader2, ArrowLeftRight } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 const STATUS_PILLS = [
@@ -21,12 +21,14 @@ export default function OrdersFilters({
   currentStatus,
   currentPayment,
   currentCourier,
+  currentType,
   statusCounts = {},
 }: {
   currentSearch: string
   currentStatus: string
   currentPayment: string
   currentCourier?: string
+  currentType?: string
   statusCounts?: Record<string, number>
 }) {
   const router = useRouter()
@@ -53,7 +55,7 @@ export default function OrdersFilters({
   }
 
   const hasActiveFilters = Boolean(
-    currentSearch || currentStatus || currentPayment || currentCourier
+    currentSearch || currentStatus || currentPayment || currentCourier || currentType
   )
 
   return (
@@ -159,6 +161,22 @@ export default function OrdersFilters({
               <option value="REDX">RedX Delivery</option>
               <option value="PAPERFLY">Paperfly</option>
               <option value="SELF">Self Delivery</option>
+            </select>
+          </div>
+
+          {/* Order type (exchanges) */}
+          <div className="flex items-center gap-1.5 bg-zinc-50 border border-zinc-200 rounded-xl px-2.5 py-1 shadow-2xs">
+            <ArrowLeftRight className="w-3.5 h-3.5 text-zinc-400" />
+            <select
+              value={currentType || ""}
+              disabled={isPending}
+              onChange={(e) => update("type", e.target.value)}
+              className="bg-transparent text-xs font-semibold text-zinc-800 focus:outline-none cursor-pointer disabled:opacity-50"
+            >
+              <option value="">All Order Types</option>
+              <option value="exchange">Exchanges only</option>
+              <option value="awaiting-return">Exchanges awaiting worn item</option>
+              <option value="refund-owed">Exchanges with refund owed</option>
             </select>
           </div>
 

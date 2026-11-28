@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
 import { requireAdmin } from "@/lib/adminAuth"
+import { raiseExchangeReminders } from "@/lib/exchangeReminders"
 
 export async function GET() {
   const { session, error } = await requireAdmin()
   if (error) return error
+
+  await raiseExchangeReminders()
 
   const notifications = await prisma.adminNotification.findMany({
     orderBy: { createdAt: "desc" },
