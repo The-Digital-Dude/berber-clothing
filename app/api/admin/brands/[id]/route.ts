@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
+import { revalidateStoreData } from "@/lib/revalidateStore"
 import { requireAdmin } from "@/lib/auth"
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -20,6 +21,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       sortOrder: body.sortOrder,
     },
   })
+  revalidateStoreData("shop-filters")
   return NextResponse.json(brand)
 }
 
@@ -28,5 +30,6 @@ export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id:
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   const { id } = await params
   await prisma.brand.delete({ where: { id } })
+  revalidateStoreData("shop-filters")
   return NextResponse.json({ ok: true })
 }

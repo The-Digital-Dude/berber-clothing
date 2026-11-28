@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
+import { revalidateStoreData } from "@/lib/revalidateStore"
 import { requireAdmin } from "@/lib/auth"
 
 export async function GET() {
@@ -26,5 +27,6 @@ export async function POST(req: NextRequest) {
       sortOrder: body.sortOrder ?? 0,
     },
   })
+  revalidateStoreData("shop-filters")
   return NextResponse.json(brand)
 }

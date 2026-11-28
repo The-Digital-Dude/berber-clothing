@@ -3,8 +3,6 @@ import { Inter, Playfair_Display, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { Toaster } from "sonner";
-import { Analytics as VercelAnalytics } from "@vercel/analytics/next";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 import Analytics from "@/components/Analytics";
 import { getSettings } from "@/lib/siteData";
 import NextTopLoader from "nextjs-toploader";
@@ -136,8 +134,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           speed={200}
           zIndex={99999}
         />
-        <VercelAnalytics />
-        <SpeedInsights />
         <Analytics />
         {children}
         <Toaster richColors position="bottom-right" />

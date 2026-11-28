@@ -2,6 +2,8 @@ import { NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
 import { sendAbandonedCartEmail } from "@/lib/email"
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
 async function ensureComebackCoupon() {
   try {
     return await prisma.coupon.upsert({
@@ -54,6 +56,11 @@ export async function GET(req: Request) {
     try {
       const items = JSON.parse(cart.items || "[]") as any[]
       if (!items.length || !cart.email) continue
+      if (!EMAIL_RE.test(cart.email.trim())) {
+        // Invalid address: mark as processed so it is not retried every hour.
+        await prisma.abandonedCart.update({ where: { id: cart.id }, data: { email1SentAt: new Date() } })
+        continue
+      }
       // Guests have no account to opt out from, so only registered customers
       // who explicitly turned this off (Admin -> Customers -> edit profile)
       // get skipped here.
@@ -98,6 +105,10 @@ export async function GET(req: Request) {
     try {
       const items = JSON.parse(cart.items || "[]") as any[]
       if (!items.length || !cart.email) continue
+      if (!EMAIL_RE.test(cart.email.trim())) {
+        await prisma.abandonedCart.update({ where: { id: cart.id }, data: { email2SentAt: new Date() } })
+        continue
+      }
       const customer = await prisma.user.findUnique({ where: { email: cart.email }, select: { abandonedCartEmailsEnabled: true } })
       if (customer && !customer.abandonedCartEmailsEnabled) continue
       const cartTotal = items.reduce((s: number, i: any) => s + i.price * i.quantity, 0)

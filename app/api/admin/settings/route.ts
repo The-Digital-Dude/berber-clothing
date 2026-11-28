@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
+import { revalidateStoreData } from "@/lib/revalidateStore"
 import { requireAdmin } from "@/lib/adminAuth"
 
 export async function GET(req: Request) {
@@ -37,6 +38,7 @@ export async function PATCH(req: Request) {
     )
 
     await Promise.all(updatePromises)
+    revalidateStoreData("site-settings")
     return NextResponse.json({ success: true })
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 })

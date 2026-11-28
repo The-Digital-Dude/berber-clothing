@@ -5,14 +5,15 @@ import prisma from "@/lib/prisma"
 // The root layout, generateMetadata and the store layout each queried the same
 // settings on every request (with the DB in another region, each round trip is
 // slow). cache() dedupes within a request; unstable_cache shares across requests
-// for 60s, so admin edits show up within a minute.
+// for a long window; admin edits call revalidateStoreData() (lib/revalidateStore.ts)
+// so they still show up immediately.
 const fetchSettings = unstable_cache(
   async (keys: string[]) => {
     const rows = await prisma.setting.findMany({ where: { key: { in: keys } } })
     return Object.fromEntries(rows.map((s) => [s.key, s.value])) as Record<string, string>
   },
   ["site-settings"],
-  { revalidate: 60, tags: ["site-settings"] }
+  { revalidate: 3600, tags: ["site-settings"] }
 )
 
 export const getSettings = cache(async (keys: string[]) => fetchSettings([...keys].sort()))
@@ -37,7 +38,7 @@ export const getNavCategories = unstable_cache(
       },
     }),
   ["nav-categories"],
-  { revalidate: 60, tags: ["nav-categories"] }
+  { revalidate: 3600, tags: ["nav-categories"] }
 )
 
 // Sitewide flash sale shown in the navbar. Returns only plain JSON fields
@@ -58,7 +59,7 @@ export const getSitewideSale = unstable_cache(
     }
   },
   ["sitewide-sale"],
-  { revalidate: 60, tags: ["sitewide-sale"] }
+  { revalidate: 300, tags: ["sitewide-sale"] }
 )
 
 // Category tree + brands for the /shop filter sidebar.
@@ -82,5 +83,5 @@ export const getShopFilters = unstable_cache(
     return { categories, brands }
   },
   ["shop-filters"],
-  { revalidate: 60, tags: ["shop-filters"] }
+  { revalidate: 3600, tags: ["shop-filters"] }
 )

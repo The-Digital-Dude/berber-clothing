@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
+import { revalidateStoreData } from "@/lib/revalidateStore"
 import { requireAdmin } from "@/lib/adminAuth"
 
 export async function GET() {
@@ -48,6 +49,7 @@ export async function POST(req: Request) {
         _count: { select: { products: true, children: true } },
       },
     })
+    revalidateStoreData("nav-categories", "shop-filters")
     return NextResponse.json(category)
   } catch (err: any) {
     if (err.code === "P2002") return NextResponse.json({ error: "Slug already exists" }, { status: 409 })

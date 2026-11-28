@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
+import { revalidateStoreData } from "@/lib/revalidateStore"
 import { requireAdmin } from "@/lib/adminAuth"
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -16,6 +17,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         ...(body.endsAt !== undefined && { endsAt: new Date(body.endsAt) }),
       },
     })
+    revalidateStoreData("sitewide-sale")
     return NextResponse.json({ sale })
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 })
@@ -28,6 +30,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
   try {
     const { id } = await params
     await prisma.flashSale.delete({ where: { id } })
+    revalidateStoreData("sitewide-sale")
     return NextResponse.json({ success: true })
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 })

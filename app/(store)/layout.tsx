@@ -1,5 +1,7 @@
-// Layout data is cached for 60s (lib/siteData.ts); nothing here reads cookies/headers.
-export const revalidate = 60
+// Layout data is cached (lib/siteData.ts); nothing here reads cookies/headers.
+// 10 min: flash-sale prices are computed at render time, so keep this short;
+// admin edits invalidate immediately via revalidateStoreData().
+export const revalidate = 600
 
 import Navbar from "@/components/store/Navbar";
 import Footer from "@/components/store/Footer";

@@ -7,8 +7,8 @@ import { serialize } from "@/lib/utils";
 import FadeIn from "@/components/ui/FadeIn";
 import BespokeShowcaseSection from "@/components/store/BespokeShowcaseSection";
 
-// Rebuilt at most once a minute instead of on every visit.
-export const revalidate = 60
+// Rebuilt at most every 10 minutes (and immediately on admin edits).
+export const revalidate = 600
 
 export default async function StoreHomepage() {
   const [banners, categories, newArrivals, featuredProducts] = await Promise.all([

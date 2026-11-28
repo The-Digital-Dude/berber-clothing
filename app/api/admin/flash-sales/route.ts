@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
+import { revalidateStoreData } from "@/lib/revalidateStore"
 import { requireAdmin } from "@/lib/adminAuth"
 
 export async function GET() {
@@ -41,6 +42,7 @@ export async function POST(req: Request) {
         isActive: isActive ?? true,
       },
     })
+    revalidateStoreData("sitewide-sale")
     return NextResponse.json({ sale }, { status: 201 })
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 })
