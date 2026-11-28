@@ -29,10 +29,10 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
     prisma.order.findMany({
       where: { parentOrderId: order.id },
       orderBy: { createdAt: "desc" },
-      select: { id: true, orderNumber: true, status: true, exchangeSourceItemId: true, exchangeReturnStatus: true },
+      select: { id: true, orderNumber: true, status: true, exchangeReturnStatus: true, exchangeRefundAmount: true, exchangeRefundPaidAt: true, items: { select: { exchangeReplacesItemId: true } } },
     }).catch(() => []),
     order.parentOrderId
-      ? prisma.order.findUnique({ where: { id: order.parentOrderId }, select: { id: true, orderNumber: true } }).catch(() => null)
+      ? prisma.order.findUnique({ where: { id: order.parentOrderId }, select: { id: true, orderNumber: true, items: { select: { id: true, productName: true, size: true, color: true, price: true, quantity: true } } } }).catch(() => null)
       : Promise.resolve(null),
     prisma.setting.findUnique({ where: { key: "exchange_window_days" } }).catch(() => null),
   ])

@@ -294,7 +294,11 @@ model Order {
   orderType             String   @default("REGULAR") // REGULAR | EXCHANGE
   parentOrderId         String?  // the delivered order this exchange replaces an item of
   exchangeSourceItemId  String?  // OrderItem on the parent that is coming back
-  exchangeReturnStatus  String?  // PENDING_PICKUP | RECEIVED_RESTOCKED | RECEIVED_DAMAGED
+  exchangeReturnStatus  String?  // PENDING_PICKUP | RECEIVED
+  // When the new items cost less than what came back, the difference owed to the customer.
+  exchangeRefundAmount  Decimal?
+  exchangeRefundPaidAt  DateTime?
+  exchangeRefundMethod  String?  // BKASH | NAGAD | BANK | CASH | OTHER
   
   // Reseller Dropship details
   isResellerOrder       Boolean       @default(false)
@@ -347,6 +351,12 @@ model OrderItem {
   productName String // snapshot
   size      String
   color     String
+
+  // Exchange orders only: the item on the parent order this line replaces
+  // (null = an extra paid item added to the exchange parcel), and the state
+  // of the worn item coming back (PENDING_PICKUP | RECEIVED_RESTOCKED | RECEIVED_DAMAGED).
+  exchangeReplacesItemId String?
+  exchangeReturnStatus   String?
 
   order   Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product Product        @relation(fields: [productId], references: [id])

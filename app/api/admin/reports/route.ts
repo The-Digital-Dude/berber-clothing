@@ -33,6 +33,33 @@ export async function GET(req: Request) {
       },
     })
 
+    // Exchange orders: a like-for-like swap (same product, other size/color) is
+    // not a new sale. A different product, or an extra added item, IS a sale and
+    // counts for units/COGS. If the worn item was restocked, its cost comes
+    // back off COGS (it was costed on the original order).
+    const exchangeSourceIds = orders.flatMap((o) =>
+      o.orderType === "EXCHANGE" ? o.items.map((i) => i.exchangeReplacesItemId).filter((x): x is string => !!x) : []
+    )
+    const exchangeSources = exchangeSourceIds.length
+      ? await prisma.orderItem.findMany({
+          where: { id: { in: exchangeSourceIds } },
+          select: { id: true, productId: true, variant: { select: { costPrice: true } } },
+        })
+      : []
+    const sourceById = new Map(exchangeSources.map((x) => [x.id, x]))
+    const saleLines = (o: (typeof orders)[number]) =>
+      o.orderType !== "EXCHANGE"
+        ? o.items
+        : o.items.filter((i) => !i.exchangeReplacesItemId || sourceById.get(i.exchangeReplacesItemId)?.productId !== i.productId)
+    const restockedCostBack = (o: (typeof orders)[number]) =>
+      o.orderType !== "EXCHANGE"
+        ? 0
+        : o.items.reduce((sum, i) => {
+            const src = i.exchangeReplacesItemId ? sourceById.get(i.exchangeReplacesItemId) : null
+            if (!src || src.productId === i.productId || i.exchangeReturnStatus !== "RECEIVED_RESTOCKED") return sum
+            return sum + Number(i.quantity) * Number(src.variant?.costPrice || 0)
+          }, 0)
+
     // Exchange orders only carry the extra money (price difference + delivery),
     // so they count toward revenue but are not extra sales/orders.
     const totalOrders = orders.filter((o) => o.orderType !== "EXCHANGE").length
@@ -83,8 +110,7 @@ export async function GET(req: Request) {
     // Top 10 Products
     const productStats: Record<string, { name: string; units: number; revenue: number }> = {}
     orders.forEach((o) => {
-      if (o.orderType === "EXCHANGE") return
-      o.items.forEach((item) => {
+      saleLines(o).forEach((item) => {
         if (!productStats[item.productId]) {
           productStats[item.productId] = { name: item.productName, units: 0, revenue: 0 }
         }
@@ -122,10 +148,10 @@ export async function GET(req: Request) {
       const subtotal = Number(o.subtotal || 0)
       const discount = Number(o.discount || 0)
       netRevenue += Math.max(0, subtotal - discount)
-      // An exchange swaps one unit for another; the sale was already costed on the original order.
-      for (const item of o.orderType === "EXCHANGE" ? [] : o.items) {
+      for (const item of saleLines(o)) {
         totalCOGS += Number(item.quantity) * Number(item.variant?.costPrice || 0)
       }
+      totalCOGS -= restockedCostBack(o)
     }
     const grossProfit = netRevenue - totalCOGS
     const margin = netRevenue > 0 ? (grossProfit / netRevenue) * 100 : 0

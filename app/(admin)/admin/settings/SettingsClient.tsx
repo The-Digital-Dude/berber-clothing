@@ -100,6 +100,7 @@ export function SettingsClient({
   const [taxEnabled, setTaxEnabled] = useState(initialSettings["tax_enabled"] === "true")
   const [taxRate, setTaxRate] = useState(initialSettings["tax_rate"] || "")
   const [taxLabel, setTaxLabel] = useState(initialSettings["tax_label"] || "VAT")
+  const [exchangeWindowDays, setExchangeWindowDays] = useState(initialSettings["exchange_window_days"] || "7")
   const [isShippingTaxSaving, setIsShippingTaxSaving] = useState(false)
 
   // SMTP
@@ -281,6 +282,7 @@ export function SettingsClient({
         tax_enabled: taxEnabled,
         tax_rate: taxRate,
         tax_label: taxLabel,
+        exchange_window_days: String(Math.max(1, Math.min(90, Math.floor(Number(exchangeWindowDays) || 7)))),
       })
       ok ? toast.success("Shipping & tax settings saved") : toast.error("Failed to save")
       if (ok) router.refresh()
@@ -818,6 +820,14 @@ export function SettingsClient({
                   </Field>
                 </div>
                 <p className="text-xs text-muted-foreground">For zone-based rates, use <a href="/admin/shipping-zones" className="underline">Shipping Zones</a>.</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader><CardTitle className="text-base">Exchanges</CardTitle></CardHeader>
+              <CardContent className="space-y-4">
+                <Field label="Exchange window (days)" hint="How many days after delivery an order can still be exchanged (1–90)">
+                  <Input type="number" min="1" max="90" value={exchangeWindowDays} onChange={(e) => setExchangeWindowDays(e.target.value)} />
+                </Field>
               </CardContent>
             </Card>
             <Card>

@@ -13,10 +13,17 @@ async function getWindowDays(): Promise<number> {
   return Number.isFinite(n) && n > 0 ? n : DEFAULT_WINDOW_DAYS
 }
 
+type ReturnLine = { orderItemId: string; newVariantId: string; quantity?: number }
+type ExtraLine = { variantId: string; quantity?: number }
+
+const qtyOf = (n: unknown) => Math.max(1, Math.floor(Number(n) || 1))
+
 // POST /api/admin/orders/[id]/exchange
 // [id] is the ORIGINAL (delivered) order. Body:
-//   { orderItemId, newVariantId, quantity?, deliveryCharge?, note?, ignoreWindow? }
-// Creates a linked EXCHANGE order for the replacement parcel and holds its stock.
+//   { returns: [{ orderItemId, newVariantId, quantity? }],   worn items coming back, each with its replacement (any product)
+//     extras?: [{ variantId, quantity? }],                    extra paid items added to the same parcel
+//     deliveryCharge?, note?, ignoreWindow? }
+// Creates one linked EXCHANGE order for the replacement parcel and holds all its stock.
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { error, session } = await requireAdmin()
   if (error) return error
@@ -24,11 +31,18 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   try {
     const body = await req.json()
-    const { orderItemId, newVariantId } = body
+    const returns: ReturnLine[] = Array.isArray(body.returns) ? body.returns : []
+    const extras: ExtraLine[] = Array.isArray(body.extras) ? body.extras : []
     const deliveryCharge = Math.max(0, Number(body.deliveryCharge) || 0)
     const adminNote = typeof body.note === "string" ? body.note.trim() : ""
-    if (!orderItemId || !newVariantId) {
-      return NextResponse.json({ error: "Item and new size are required" }, { status: 400 })
+    if (returns.length === 0) {
+      return NextResponse.json({ error: "Pick at least one item that is coming back" }, { status: 400 })
+    }
+    if (returns.some((r) => !r.orderItemId || !r.newVariantId)) {
+      return NextResponse.json({ error: "Every returned item needs a replacement" }, { status: 400 })
+    }
+    if (new Set(returns.map((r) => r.orderItemId)).size !== returns.length) {
+      return NextResponse.json({ error: "An item was listed twice" }, { status: 400 })
     }
 
     const parent = await prisma.order.findUnique({
@@ -46,11 +60,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       return NextResponse.json({ error: "Only delivered orders can be exchanged" }, { status: 400 })
     }
 
-    const item = parent.items.find((i) => i.id === orderItemId)
-    if (!item) return NextResponse.json({ error: "Item not found on this order" }, { status: 404 })
-
-    const quantity = Math.max(1, Math.min(item.quantity, Math.floor(Number(body.quantity) || 1)))
-
     // Time window, counted from the DELIVERED log (falls back to last update).
     const windowDays = await getWindowDays()
     const deliveredAt = parent.statusLogs[0]?.createdAt ?? parent.updatedAt
@@ -62,50 +71,83 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       )
     }
 
-    const newVariant = await prisma.productVariant.findUnique({
-      where: { id: newVariantId },
-      include: { product: { select: { id: true, name: true, price: true } } },
-    })
-    if (!newVariant) return NextResponse.json({ error: "New size not found" }, { status: 404 })
-    if (newVariant.productId !== item.productId) {
-      return NextResponse.json({ error: "Exchanges are size/color swaps of the same product only" }, { status: 400 })
+    // Worn items must be on this order and not already in another open exchange.
+    const itemById = new Map(parent.items.map((i) => [i.id, i]))
+    for (const r of returns) {
+      const it = itemById.get(r.orderItemId)
+      if (!it) return NextResponse.json({ error: "Item not found on this order" }, { status: 404 })
+      if (qtyOf(r.quantity) > it.quantity) {
+        return NextResponse.json({ error: `${it.productName}: only ${it.quantity} bought` }, { status: 400 })
+      }
     }
-    if (newVariant.id === item.variantId) {
-      return NextResponse.json({ error: "Pick a different size or color" }, { status: 400 })
-    }
-
-    const open = await prisma.order.findFirst({
-      where: { parentOrderId: parent.id, exchangeSourceItemId: item.id, status: { not: "CANCELLED" } },
-      select: { orderNumber: true },
+    const open = await prisma.orderItem.findFirst({
+      where: {
+        exchangeReplacesItemId: { in: returns.map((r) => r.orderItemId) },
+        order: { parentOrderId: parent.id, status: { not: "CANCELLED" } },
+      },
+      select: { productName: true, size: true, order: { select: { orderNumber: true } } },
     })
     if (open) {
-      return NextResponse.json({ error: `This item already has an exchange: ${open.orderNumber}` }, { status: 400 })
+      return NextResponse.json({ error: `${open.productName} (size ${open.size}) is already in exchange ${open.order.orderNumber}` }, { status: 400 })
     }
 
-    // Price difference per unit: positive = customer pays more, negative = customer is owed.
-    const oldUnit = Number(item.price)
-    const newUnit = Number(newVariant.price ?? newVariant.product.price)
-    const unitDiff = newUnit - oldUnit
-    const customerOwes = Math.max(0, unitDiff) * quantity
-    const customerRefund = Math.max(0, -unitDiff) * quantity
+    // Load every variant being sent out (replacements + extras).
+    const variantIds = [...new Set([...returns.map((r) => r.newVariantId), ...extras.map((x) => x.variantId)])]
+    const variants = await prisma.productVariant.findMany({
+      where: { id: { in: variantIds } },
+      include: { product: { select: { id: true, name: true, price: true, isActive: true } } },
+    })
+    const vById = new Map(variants.map((v) => [v.id, v]))
+    for (const vid of variantIds) {
+      const v = vById.get(vid)
+      if (!v) return NextResponse.json({ error: "A selected product/size no longer exists" }, { status: 404 })
+      if (!v.product.isActive) return NextResponse.json({ error: `${v.product.name} is not active` }, { status: 400 })
+    }
+    for (const r of returns) {
+      if (r.newVariantId === itemById.get(r.orderItemId)!.variantId) {
+        return NextResponse.json({ error: "A replacement must be a different size, color or product" }, { status: 400 })
+      }
+    }
+
+    const unitOf = (v: (typeof variants)[number]) => Number(v.price ?? v.product.price)
+    const outLines = [
+      ...returns.map((r) => ({ variant: vById.get(r.newVariantId)!, quantity: qtyOf(r.quantity), replaces: r.orderItemId })),
+      ...extras.map((x) => ({ variant: vById.get(x.variantId)!, quantity: qtyOf(x.quantity), replaces: null as string | null })),
+    ]
+
+    // Credit for what comes back vs. price of what goes out.
+    const credit = returns.reduce((s, r) => s + Number(itemById.get(r.orderItemId)!.price) * qtyOf(r.quantity), 0)
+    const outgoing = outLines.reduce((s, l) => s + unitOf(l.variant) * l.quantity, 0)
+    const diff = outgoing - credit
+    const customerOwes = Math.max(0, diff)
+    const customerRefund = Math.max(0, -diff)
     const total = customerOwes + deliveryCharge
 
     const exchange = await prisma.$transaction(async (tx) => {
-      // Hold the replacement now so it can't be sold to someone else.
-      const held = await tx.productVariant.updateMany({
-        where: { id: newVariant.id, stock: { gte: quantity } },
-        data: { stock: { decrement: quantity } },
-      })
-      if (held.count === 0) throw new Error(`Size ${newVariant.size} is out of stock`)
+      // Hold all outgoing stock now (summed per variant so repeats can't oversell).
+      const need = new Map<string, number>()
+      for (const l of outLines) need.set(l.variant.id, (need.get(l.variant.id) ?? 0) + l.quantity)
+      for (const [vid, qty] of need) {
+        const held = await tx.productVariant.updateMany({
+          where: { id: vid, stock: { gte: qty } },
+          data: { stock: { decrement: qty } },
+        })
+        if (held.count === 0) {
+          const v = vById.get(vid)!
+          throw new Error(`${v.product.name} size ${v.size} is out of stock`)
+        }
+      }
 
       let orderNumber = `EXC-${parent.orderNumber}`
       for (let n = 2; await tx.order.findUnique({ where: { orderNumber }, select: { id: true } }); n++) {
         orderNumber = `EXC-${parent.orderNumber}-${n}`
       }
 
+      const label = (v: (typeof variants)[number]) => `${v.product.name} size ${v.size}${v.color ? ` ${v.color}` : ""}`
       const courierNote = [
-        `EXCHANGE of ${parent.orderNumber}: deliver ${item.productName} size ${newVariant.size}${newVariant.color ? ` (${newVariant.color})` : ""}`,
-        `and COLLECT the worn ${item.productName} size ${item.size} from the customer to return to Berber.`,
+        `EXCHANGE of ${parent.orderNumber}.`,
+        `DELIVER: ${outLines.map((l) => `${l.quantity}x ${label(l.variant)}`).join("; ")}.`,
+        `COLLECT worn: ${returns.map((r) => { const it = itemById.get(r.orderItemId)!; return `${qtyOf(r.quantity)}x ${it.productName} size ${it.size}` }).join("; ")}.`,
         total > 0 ? `Collect cash Tk ${Math.round(total)}.` : "No cash to collect.",
         adminNote,
       ].filter(Boolean).join(" ").slice(0, COURIER_NOTE_MAX)
@@ -115,8 +157,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
           orderNumber,
           orderType: "EXCHANGE",
           parentOrderId: parent.id,
-          exchangeSourceItemId: item.id,
           exchangeReturnStatus: "PENDING_PICKUP",
+          exchangeRefundAmount: customerRefund > 0 ? customerRefund : null,
           userId: parent.userId,
           addressId: parent.addressId,
           isGuest: parent.isGuest,
@@ -135,20 +177,22 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
           shippingDistrict: parent.shippingDistrict,
           shippingDivision: parent.shippingDivision,
           items: {
-            create: {
-              productId: item.productId,
-              variantId: newVariant.id,
-              quantity,
-              price: newUnit,
-              productName: item.productName,
-              size: newVariant.size,
-              color: newVariant.color,
-            },
+            create: outLines.map((l) => ({
+              productId: l.variant.productId,
+              variantId: l.variant.id,
+              quantity: l.quantity,
+              price: unitOf(l.variant),
+              productName: l.variant.product.name,
+              size: l.variant.size,
+              color: l.variant.color,
+              exchangeReplacesItemId: l.replaces,
+              exchangeReturnStatus: l.replaces ? "PENDING_PICKUP" : null,
+            })),
           },
           statusLogs: {
             create: {
               status: "CONFIRMED",
-              note: `Exchange for ${parent.orderNumber}: size ${item.size} to ${newVariant.size}`,
+              note: `Exchange for ${parent.orderNumber}: ${returns.length} item(s) back, ${outLines.length} going out`,
             },
           },
         },
@@ -156,11 +200,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     })
 
     await prisma.orderStatusLog.create({
-      data: {
-        orderId: parent.id,
-        status: parent.status,
-        note: `Exchange started (${exchange.orderNumber}): size ${item.size} to ${newVariant.size}`,
-      },
+      data: { orderId: parent.id, status: parent.status, note: `Exchange started (${exchange.orderNumber})` },
     })
 
     await logAudit({
@@ -170,7 +210,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       action: "order.exchange_created",
       entityType: "Order",
       entityId: parent.id,
-      after: { exchangeOrder: exchange.orderNumber, from: item.size, to: newVariant.size, deliveryCharge, customerOwes, customerRefund },
+      after: { exchangeOrder: exchange.orderNumber, returned: returns.length, extras: extras.length, deliveryCharge, customerOwes, customerRefund },
     })
 
     revalidatePath("/shop", "layout")
@@ -180,7 +220,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       customerRefund,
       message:
         customerRefund > 0
-          ? `Exchange created. The new item costs less: refund Tk ${Math.round(customerRefund)} to the customer manually.`
+          ? `Exchange created. The new items cost less: Tk ${Math.round(customerRefund)} is now tracked as a refund owed to the customer.`
           : "Exchange created.",
     })
   } catch (e: any) {
@@ -189,55 +229,83 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 }
 
 // PATCH /api/admin/orders/[id]/exchange
-// [id] is the EXCHANGE order. Body: { action: "received", resellable: boolean } | { action: "cancel" }
+// [id] is the EXCHANGE order. Body:
+//   { action: "received", itemId, resellable }   one worn item came back (itemId = the replacement line on this order)
+//   { action: "cancel" }
+//   { action: "refund_paid", method }   the price-difference refund was paid to the customer
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { error, session } = await requireAdmin()
   if (error) return error
   const { id } = await params
 
   try {
-    const { action, resellable } = await req.json()
-    const exchange = await prisma.order.findUnique({
-      where: { id },
-      include: { items: true },
-    })
+    const { action, itemId, resellable, method } = await req.json()
+    const exchange = await prisma.order.findUnique({ where: { id }, include: { items: true } })
     if (!exchange || exchange.orderType !== "EXCHANGE") {
       return NextResponse.json({ error: "Exchange order not found" }, { status: 404 })
     }
-    const replacement = exchange.items[0]
 
     if (action === "received") {
-      if (exchange.exchangeReturnStatus !== "PENDING_PICKUP") {
-        return NextResponse.json({ error: "Returned item was already processed" }, { status: 400 })
+      const line = exchange.items.find((i) => i.id === itemId)
+      if (!line || !line.exchangeReplacesItemId) {
+        return NextResponse.json({ error: "Returned item not found on this exchange" }, { status: 404 })
       }
-      const source = exchange.exchangeSourceItemId
-        ? await prisma.orderItem.findUnique({ where: { id: exchange.exchangeSourceItemId } })
-        : null
-      const qty = replacement?.quantity ?? 1
+      if (line.exchangeReturnStatus !== "PENDING_PICKUP") {
+        return NextResponse.json({ error: "This returned item was already processed" }, { status: 400 })
+      }
+      const source = await prisma.orderItem.findUnique({ where: { id: line.exchangeReplacesItemId } })
       const status = resellable ? "RECEIVED_RESTOCKED" : "RECEIVED_DAMAGED"
+      // The worn quantity equals what the customer swapped, capped at what they bought.
+      const qty = Math.min(line.quantity, source?.quantity ?? line.quantity)
 
       await prisma.$transaction(async (tx) => {
         if (resellable && source) {
           await tx.productVariant.update({ where: { id: source.variantId }, data: { stock: { increment: qty } } })
         }
-        await tx.order.update({ where: { id }, data: { exchangeReturnStatus: status } })
+        await tx.orderItem.update({ where: { id: line.id }, data: { exchangeReturnStatus: status } })
+        const stillPending = exchange.items.some(
+          (i) => i.id !== line.id && i.exchangeReplacesItemId && i.exchangeReturnStatus === "PENDING_PICKUP"
+        )
+        await tx.order.update({ where: { id }, data: { exchangeReturnStatus: stillPending ? "PENDING_PICKUP" : "RECEIVED" } })
         await tx.orderStatusLog.create({
           data: {
             orderId: id,
             status: exchange.status,
             note: resellable
-              ? `Returned item (size ${source?.size ?? "?"}) received and restocked`
-              : `Returned item (size ${source?.size ?? "?"}) received, NOT restocked (worn/damaged)`,
+              ? `Returned ${source?.productName ?? "item"} (size ${source?.size ?? "?"}) received and restocked`
+              : `Returned ${source?.productName ?? "item"} (size ${source?.size ?? "?"}) received, NOT restocked (worn/damaged)`,
           },
         })
       })
 
       await logAudit({
         actorId: session.user.id, actorEmail: session.user.email, actorRole: session.user.role,
-        action: "order.exchange_return_received", entityType: "Order", entityId: id, after: { status },
+        action: "order.exchange_return_received", entityType: "Order", entityId: id, after: { itemId, status },
       })
       revalidatePath("/shop", "layout")
       return NextResponse.json({ ok: true, exchangeReturnStatus: status })
+    }
+
+    if (action === "refund_paid") {
+      if (!exchange.exchangeRefundAmount || Number(exchange.exchangeRefundAmount) <= 0) {
+        return NextResponse.json({ error: "No refund is owed on this exchange" }, { status: 400 })
+      }
+      if (exchange.exchangeRefundPaidAt) {
+        return NextResponse.json({ error: "Refund already marked as paid" }, { status: 400 })
+      }
+      const m = ["BKASH", "NAGAD", "BANK", "CASH", "OTHER"].includes(method) ? method : "OTHER"
+      await prisma.$transaction([
+        prisma.order.update({ where: { id }, data: { exchangeRefundPaidAt: new Date(), exchangeRefundMethod: m } }),
+        prisma.orderStatusLog.create({
+          data: { orderId: id, status: exchange.status, note: `Refund of Tk ${Math.round(Number(exchange.exchangeRefundAmount))} paid to customer via ${m}` },
+        }),
+      ])
+      await logAudit({
+        actorId: session.user.id, actorEmail: session.user.email, actorRole: session.user.role,
+        action: "order.exchange_refund_paid", entityType: "Order", entityId: id,
+        after: { amount: Number(exchange.exchangeRefundAmount), method: m },
+      })
+      return NextResponse.json({ ok: true })
     }
 
     if (action === "cancel") {
@@ -248,11 +316,11 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         return NextResponse.json({ error: "Already with the courier. Cancel the parcel in Steadfast first." }, { status: 400 })
       }
       await prisma.$transaction(async (tx) => {
-        if (replacement) {
-          await tx.productVariant.update({ where: { id: replacement.variantId }, data: { stock: { increment: replacement.quantity } } })
+        for (const it of exchange.items) {
+          await tx.productVariant.update({ where: { id: it.variantId }, data: { stock: { increment: it.quantity } } })
         }
-        await tx.order.update({ where: { id }, data: { status: "CANCELLED", exchangeReturnStatus: null } })
-        await tx.orderStatusLog.create({ data: { orderId: id, status: "CANCELLED", note: "Exchange cancelled, replacement stock released" } })
+        await tx.order.update({ where: { id }, data: { status: "CANCELLED", exchangeReturnStatus: null, ...(exchange.exchangeRefundPaidAt ? {} : { exchangeRefundAmount: null }) } })
+        await tx.orderStatusLog.create({ data: { orderId: id, status: "CANCELLED", note: "Exchange cancelled, held stock released" } })
       })
       await logAudit({
         actorId: session.user.id, actorEmail: session.user.email, actorRole: session.user.role,
