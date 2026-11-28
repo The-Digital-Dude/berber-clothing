@@ -43,6 +43,7 @@ export async function PATCH(
     revalidatePath("/admin/products")
     revalidatePath(`/admin/products/${productId}`)
     revalidatePath("/shop")
+    revalidatePath("/sets")
 
     return NextResponse.json(updated)
   } catch (err: any) {

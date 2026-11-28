@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
+import { revalidatePath } from "next/cache"
 import { requireAdmin } from "@/lib/auth"
 import { isValidFixedSuitBundle } from "@/lib/suitPurchasePolicy"
 
@@ -58,5 +59,7 @@ export async function POST(req: Request) {
     },
     include: { items: true },
   })
+  revalidatePath("/bundles", "layout")
+  revalidatePath("/sets")
   return NextResponse.json(bundle)
 }

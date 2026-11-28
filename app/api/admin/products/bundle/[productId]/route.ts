@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
+import { revalidatePath } from "next/cache"
 import { requireAdmin } from "@/lib/adminAuth"
 
 // GET /api/admin/products/bundle/[productId]
@@ -68,6 +69,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ product
       where: { id: product.bundleId },
       include: { items: { orderBy: { sortOrder: "asc" }, include: { product: { select: { id: true, name: true, slug: true, price: true, images: { take: 1 } } } } } },
     })
+    revalidatePath("/shop", "layout")
+    revalidatePath("/sets")
     return NextResponse.json({ bundle: updated })
   } else {
     // Create new bundle and link to product
@@ -90,6 +93,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ product
     })
     // Link product → bundle
     await prisma.product.update({ where: { id: productId }, data: { bundleId: bundle.id } })
+    revalidatePath("/shop", "layout")
+    revalidatePath("/sets")
     return NextResponse.json({ bundle })
   }
 }
@@ -106,5 +111,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ prod
 
   await prisma.product.update({ where: { id: productId }, data: { bundleId: null } })
   await prisma.bundle.delete({ where: { id: product.bundleId } })
+  revalidatePath("/shop", "layout")
+  revalidatePath("/sets")
   return NextResponse.json({ success: true })
 }

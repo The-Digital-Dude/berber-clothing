@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
+import { revalidatePath } from "next/cache"
 import { requireAdmin } from "@/lib/adminAuth"
 import { notifyStockAlerts } from "@/lib/stockAlert"
 
@@ -54,6 +55,12 @@ export async function PATCH(req: NextRequest) {
 
   const succeeded = results.filter((r) => r.status === "fulfilled").length
   const failed = results.filter((r) => r.status === "rejected").length
+
+  if (succeeded > 0) {
+    revalidatePath("/")
+    revalidatePath("/shop", "layout")
+    revalidatePath("/sets")
+  }
 
   return NextResponse.json({ succeeded, failed })
 }

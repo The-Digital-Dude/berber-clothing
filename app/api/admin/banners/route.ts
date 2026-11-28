@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
+import { revalidatePath } from "next/cache"
 import { requireAdmin } from "@/lib/adminAuth"
 
 export async function GET() {
@@ -26,5 +27,6 @@ export async function POST(req: Request) {
       sortOrder: sortOrder ?? 0,
     },
   })
+  revalidatePath("/")
   return NextResponse.json(banner)
 }

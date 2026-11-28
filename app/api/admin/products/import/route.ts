@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
+import { revalidatePath } from "next/cache"
 import { requireAdmin } from "@/lib/auth"
 
 // POST /api/admin/products/import
@@ -88,6 +89,12 @@ export async function POST(req: Request) {
       results.push({ row: i + 1, status: "error", message: e.message })
       errors++
     }
+  }
+
+  if (!dryRun && created > 0) {
+    revalidatePath("/")
+    revalidatePath("/shop", "layout")
+    revalidatePath("/sets")
   }
 
   return NextResponse.json({ dryRun, total: rows.length, created, skipped, errors, results })

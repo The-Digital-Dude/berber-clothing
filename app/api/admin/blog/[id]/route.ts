@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
+import { revalidatePath } from "next/cache"
 import { requireAdmin } from "@/lib/auth"
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -30,6 +31,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       publishedAt: data.isPublished && !current?.publishedAt ? new Date() : current?.publishedAt,
     },
   })
+  revalidatePath("/blog", "layout")
   return NextResponse.json(post)
 }
 
@@ -38,5 +40,6 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   const { id } = await params
   await prisma.blogPost.delete({ where: { id } })
+  revalidatePath("/blog", "layout")
   return NextResponse.json({ ok: true })
 }

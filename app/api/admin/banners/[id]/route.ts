@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
+import { revalidatePath } from "next/cache"
 import { requireAdmin } from "@/lib/adminAuth"
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -18,6 +19,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       ...(sortOrder !== undefined && { sortOrder }),
     },
   })
+  revalidatePath("/")
   return NextResponse.json(banner)
 }
 
@@ -27,5 +29,6 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
   const { id } = await params
 
   await prisma.banner.delete({ where: { id } })
+  revalidatePath("/")
   return NextResponse.json({ ok: true })
 }

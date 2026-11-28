@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
+import { revalidatePath } from "next/cache"
 import { requireAdmin } from "@/lib/adminAuth"
 
 export async function PATCH(
@@ -22,6 +23,9 @@ export async function PATCH(
       data: { stock },
     })
 
+    revalidatePath("/")
+    revalidatePath("/shop", "layout")
+    revalidatePath("/sets")
     return NextResponse.json({ variant })
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 })

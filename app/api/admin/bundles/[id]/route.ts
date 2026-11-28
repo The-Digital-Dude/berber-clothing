@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
+import { revalidatePath } from "next/cache"
 import { requireAdmin } from "@/lib/auth"
 import { isValidFixedSuitBundle } from "@/lib/suitPurchasePolicy"
 
@@ -50,6 +51,8 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       },
     },
   })
+  revalidatePath("/bundles", "layout")
+  revalidatePath("/sets")
   return NextResponse.json(bundle)
 }
 
@@ -58,5 +61,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   const { id } = await params
   await prisma.bundle.delete({ where: { id } })
+  revalidatePath("/bundles", "layout")
+  revalidatePath("/sets")
   return NextResponse.json({ ok: true })
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
+import { revalidatePath } from "next/cache"
 import { requireAdmin } from "@/lib/adminAuth"
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -54,5 +55,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     },
   })
 
+  revalidatePath("/")
+  revalidatePath("/shop", "layout")
+  revalidatePath("/sets")
   return NextResponse.json({ product: copy })
 }

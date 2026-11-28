@@ -76,6 +76,7 @@ export async function POST(req: Request) {
 
     revalidatePath("/")
     revalidatePath("/shop")
+    revalidatePath("/sets")
     revalidatePath(`/shop/${product.slug}`)
     return NextResponse.json(product, { status: 201 })
   } catch (error: any) {

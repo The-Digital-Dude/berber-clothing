@@ -187,6 +187,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     revalidatePath(`/admin/products/${id}`)
     revalidatePath("/")
     revalidatePath("/shop")
+    revalidatePath("/sets")
     revalidatePath(`/shop/${product.slug}`)
     return NextResponse.json({ ...product, warning: warningMessage })
   } catch (error: any) {
@@ -231,6 +232,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     })
     revalidatePath("/")
     revalidatePath("/shop")
+    revalidatePath("/sets")
     return NextResponse.json(updated)
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 })
