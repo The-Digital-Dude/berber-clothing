@@ -14,13 +14,22 @@ function mapSteadfastStatus(sfStatus: string): {
   const s = sfStatus.toLowerCase().trim()
 
   switch (s) {
+    // Confirmed delivery only. Steadfast says not to settle anything on the
+    // rider-only *_approval_pending state: about a third of your parcels turn
+    // out to be partial deliveries, and marking them Delivered + Paid early left
+    // orders showing paid in full.
     case "delivered":
-    case "delivered_approval_pending":
       return {
         deliveryStatus: "DELIVERED",
         orderStatus: "DELIVERED",
         paymentStatus: "PAID",
         notifyCustomer: true,
+      }
+
+    case "delivered_approval_pending":
+      return {
+        deliveryStatus: "DELIVERED_PENDING",
+        notifyCustomer: false,
       }
 
     // The rider's word only: Steadfast says not to settle anything on

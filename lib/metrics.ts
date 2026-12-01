@@ -311,7 +311,8 @@ export function deliveryBucket(status: string | null | undefined): DeliveryBucke
   const s = String(status || "").toUpperCase().replace(/\s+/g, "_")
   if (s === "DELIVERED") return "DELIVERED"
   if (s === "PARTIAL_DELIVERED" || s === "PARTIAL_DELIVERED_PENDING" || s === "PARTIALLY_DELIVERED") return "PARTIAL"
-  if (s === "IN_TRANSIT" || s === "PICKED_UP" || s === "SHIPPED") return "IN_TRANSIT"
+  // DELIVERED_PENDING = rider says delivered, Steadfast has not confirmed yet
+  if (s === "IN_TRANSIT" || s === "PICKED_UP" || s === "SHIPPED" || s === "DELIVERED_PENDING") return "IN_TRANSIT"
   if (s === "HOLD") return "HOLD"
   if (s === "CANCELLED") return "CANCELLED"
   if (s === "RETURNED" || s === "RETURN_APPROVAL_PENDING") return "RETURNED"

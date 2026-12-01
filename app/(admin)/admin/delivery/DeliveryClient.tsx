@@ -300,6 +300,7 @@ export function DeliveryClient({
       case "IN_TRANSIT":
       case "PICKED_UP":
       case "IN_REVIEW":
+      case "DELIVERED_PENDING":
         return "bg-blue-50 text-blue-700 border-blue-200/60"
       case "PARTIAL_DELIVERED":
       case "PARTIAL_DELIVERED_PENDING":

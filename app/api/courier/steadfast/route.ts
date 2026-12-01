@@ -136,6 +136,8 @@ export async function GET(req: NextRequest) {
     // the webhook handler already uses correctly.
     const statusMap: Record<string, string> = {
       delivered: "DELIVERED",
+      // Rider-only update: Steadfast says not to settle on it, so the order is left alone
+      delivered_approval_pending: "DELIVERED_PENDING",
       // Confirmed partial: settled below. The approval-pending form is the
       // rider's word only (Steadfast: do not settle on it), so the order is left alone.
       partial_delivered: "PARTIAL_DELIVERED",

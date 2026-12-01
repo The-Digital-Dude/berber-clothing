@@ -6,6 +6,18 @@ import { getCollectedAmountFromPayouts } from "@/lib/steadfast"
 export const PARTIAL_STATUS = "PARTIALLY_DELIVERED"
 const MAX_COMBINATIONS = 20000
 
+/**
+ * Payment status of a PARTIALLY delivered COD order. The order is never "paid in
+ * full": an earlier rider-only "delivered" update could mark it PAID before
+ * Steadfast revised it to partial. PARTIAL means part of the cash was
+ * collected (or is not known yet); UNPAID means the courier collected no more
+ * than the delivery charge, so nothing for the goods.
+ */
+export function partialPaymentStatus(shippingCharge: any, collected: number | null): "PARTIAL" | "UNPAID" {
+  if (collected != null && collected <= (Number(shippingCharge) || 0)) return "UNPAID"
+  return "PARTIAL"
+}
+
 type MatchItem = { id: string; quantity: number; price: number }
 export type MatchResult =
   | { kind: "unique"; quantities: Record<string, number> }
@@ -123,7 +135,7 @@ export async function confirmPartialDelivery(
         partialCollectedAmount: cash,
         ...(deliveredAll
           ? { status: "DELIVERED", ...(isCod ? { paymentStatus: "PAID" } : {}) }
-          : isCod && order.paymentStatus !== "PAID" ? { paymentStatus: "PARTIAL" } : {}),
+          : isCod ? { paymentStatus: partialPaymentStatus(order.shippingCharge, cash) } : {}),
       },
     })
     if (claim.count === 0) return false
@@ -174,7 +186,14 @@ export async function handleCourierPartialDelivery(orderId: string, collectedAmo
   if (!order || order.partialItemsConfirmed) return
 
   if (order.status !== PARTIAL_STATUS) {
-    await prisma.order.update({ where: { id: orderId }, data: { status: PARTIAL_STATUS, ...(collectedAmount != null ? { partialCollectedAmount: collectedAmount } : {}) } })
+    await prisma.order.update({
+      where: { id: orderId },
+      data: {
+        status: PARTIAL_STATUS,
+        ...(collectedAmount != null ? { partialCollectedAmount: collectedAmount } : {}),
+        ...(order.paymentMethod === "COD" ? { paymentStatus: partialPaymentStatus(order.shippingCharge, collectedAmount) } : {}),
+      },
+    })
     await prisma.orderStatusLog.create({
       data: { orderId, status: PARTIAL_STATUS, note: "Steadfast reported a partial delivery" },
     }).catch(() => {})
@@ -209,7 +228,16 @@ export async function lookupCollectedFromPayouts(orderId: string): Promise<numbe
   if (!delivery?.consignmentId) return null
   const amount = await getCollectedAmountFromPayouts(delivery.consignmentId)
   if (amount != null) {
-    await prisma.order.update({ where: { id: orderId }, data: { partialCollectedAmount: amount } })
+    const o = await prisma.order.findUnique({ where: { id: orderId }, select: { paymentMethod: true, shippingCharge: true, status: true, partialItemsConfirmed: true } })
+    await prisma.order.update({
+      where: { id: orderId },
+      data: {
+        partialCollectedAmount: amount,
+        ...(o && o.paymentMethod === "COD" && o.status === PARTIAL_STATUS && !o.partialItemsConfirmed
+          ? { paymentStatus: partialPaymentStatus(o.shippingCharge, amount) }
+          : {}),
+      },
+    })
   }
   return amount
 }

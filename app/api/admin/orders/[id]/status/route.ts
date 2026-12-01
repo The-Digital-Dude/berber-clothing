@@ -19,8 +19,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (status) updateData.status = status
     if (paymentStatus) {
       updateData.paymentStatus = paymentStatus
-      updateData.payment = {
-        update: { status: paymentStatus }
+      // Order.paymentStatus is the source of truth. Many orders (COD, manual, courier
+      // imports) never get a separate Payment row, and a nested update on a missing
+      // row makes Prisma throw, which turned every status+payment change into a 500.
+      const paymentRow = await prisma.payment.findUnique({ where: { orderId: id }, select: { id: true } })
+      if (paymentRow) {
+        updateData.payment = { update: { status: paymentStatus } }
       }
     }
 

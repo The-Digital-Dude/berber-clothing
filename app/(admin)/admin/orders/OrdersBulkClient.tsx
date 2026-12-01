@@ -47,6 +47,7 @@ type Order = {
   discount?: number
   paymentMethod: string
   paymentStatus: string
+  partialCollectedAmount?: number | string | null
   status: string
   items?: any[]
   delivery?: { courier?: string; trackingCode?: string; consignmentId?: string; status?: string } | null
@@ -392,6 +393,11 @@ export default function OrdersBulkClient({
                             {order.paymentStatus}
                           </span>
                         </div>
+                        {order.status === "PARTIALLY_DELIVERED" && (
+                          <span className="text-[10px] text-orange-700 font-medium block mt-0.5">
+                            {order.partialCollectedAmount != null ? `Collected ৳${Math.round(Number(order.partialCollectedAmount)).toLocaleString()}` : "Collected: not reported yet"}
+                          </span>
+                        )}
                       </div>
                     </TableCell>
 
