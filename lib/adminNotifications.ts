@@ -1,6 +1,6 @@
 import prisma from "@/lib/prisma"
 
-export type AdminNotificationType = "new_order" | "low_stock" | "order_cancelled" | "order_returned" | "new_customer" | "new_contact_message" | "exchange_return_overdue" | "exchange_refund_overdue"
+export type AdminNotificationType = "new_order" | "low_stock" | "order_cancelled" | "order_returned" | "new_customer" | "new_contact_message" | "exchange_return_overdue" | "exchange_refund_overdue" | "partial_delivery_review"
 
 type CreateInput = {
   type: AdminNotificationType

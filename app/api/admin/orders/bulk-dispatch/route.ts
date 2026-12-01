@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
     const orders = await prisma.order.findMany({
       where: {
         id: { in: orderIds },
-        status: { notIn: ["CANCELLED", "DELIVERED", "RETURNED"] },
+        status: { notIn: ["CANCELLED", "DELIVERED", "PARTIALLY_DELIVERED", "RETURNED"] },
       },
       include: {
         delivery: true,

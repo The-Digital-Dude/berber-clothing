@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils"
 
 type Notification = {
   id: string
-  type: "new_order" | "low_stock" | "order_cancelled" | "order_returned" | "new_customer" | "new_contact_message" | "exchange_return_overdue" | "exchange_refund_overdue"
+  type: "new_order" | "low_stock" | "order_cancelled" | "order_returned" | "new_customer" | "new_contact_message" | "exchange_return_overdue" | "exchange_refund_overdue" | "partial_delivery_review"
   title: string
   message: string
   link: string | null
@@ -24,6 +24,7 @@ const TYPE_ICON: Record<Notification["type"], any> = {
   new_contact_message: Mail,
   exchange_return_overdue: RotateCcw,
   exchange_refund_overdue: RotateCcw,
+  partial_delivery_review: RotateCcw,
 }
 
 const TYPE_COLOR: Record<Notification["type"], string> = {
@@ -35,6 +36,7 @@ const TYPE_COLOR: Record<Notification["type"], string> = {
   new_contact_message: "bg-indigo-50 text-indigo-600",
   exchange_return_overdue: "bg-violet-50 text-violet-600",
   exchange_refund_overdue: "bg-amber-50 text-amber-600",
+  partial_delivery_review: "bg-orange-50 text-orange-600",
 }
 
 function timeAgo(iso: string): string {

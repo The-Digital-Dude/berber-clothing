@@ -299,6 +299,12 @@ model Order {
   exchangeRefundAmount  Decimal?
   exchangeRefundPaidAt  DateTime?
   exchangeRefundMethod  String?  // BKASH | NAGAD | BANK | CASH | OTHER
+
+  // Partial courier delivery (status PARTIALLY_DELIVERED): the cash the courier
+  // actually collected, and whether staff/auto-match has settled which items
+  // were handed over (see OrderItem.deliveredQuantity) and restocked the rest.
+  partialCollectedAmount Decimal?
+  partialItemsConfirmed  Boolean  @default(false)
   
   // Reseller Dropship details
   isResellerOrder       Boolean       @default(false)
@@ -357,6 +363,10 @@ model OrderItem {
   // of the worn item coming back (PENDING_PICKUP | RECEIVED_RESTOCKED | RECEIVED_DAMAGED).
   exchangeReplacesItemId String?
   exchangeReturnStatus   String?
+
+  // Partial delivery only: how many units of this line the customer actually
+  // received (null = not a partial delivery, i.e. all of it).
+  deliveredQuantity Int?
 
   order   Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product Product        @relation(fields: [productId], references: [id])

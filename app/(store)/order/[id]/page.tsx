@@ -150,7 +150,7 @@ export default async function OrderConfirmationPage({
               <div className="flex items-start justify-between relative">
                 <div className="absolute top-5 left-0 right-0 h-0.5 bg-berber-border" />
                 {STATUS_STEPS.map((step, idx) => {
-                  const currentIdx = STATUS_STEPS.indexOf(order.status as any)
+                  const currentIdx = STATUS_STEPS.indexOf((order.status === "PARTIALLY_DELIVERED" ? "DELIVERED" : order.status) as any)
                   const isDone = currentIdx >= idx
                   const log = order.statusLogs.find((l) => l.status === step)
                   const Icon = STATUS_META[step].icon
@@ -175,6 +175,26 @@ export default async function OrderConfirmationPage({
                   )
                 })}
               </div>
+            </section>
+          )}
+
+          {order.status === "PARTIALLY_DELIVERED" && (
+            <section className="bg-white border border-berber-border rounded-2xl p-6 md:p-8 space-y-2">
+              <h2 className="text-xl font-heading font-bold">Partially Delivered</h2>
+              <p className="text-sm text-berber-text-muted">
+                {order.partialItemsConfirmed
+                  ? "Part of this order was delivered and the rest is coming back to us."
+                  : "The courier delivered part of this order. We are confirming exactly which items arrived and will update you shortly."}
+              </p>
+              {order.partialItemsConfirmed && (
+                <ul className="text-sm list-disc pl-5">
+                  {order.items.map((i) => (
+                    <li key={i.id}>
+                      {i.productName} ({i.size}): delivered {i.deliveredQuantity ?? i.quantity} of {i.quantity}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </section>
           )}
 

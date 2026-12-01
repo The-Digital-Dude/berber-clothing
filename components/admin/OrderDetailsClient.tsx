@@ -35,6 +35,7 @@ import OrderItemsEditorModal from "@/components/admin/OrderItemsEditorModal"
 import ApplyDiscountModal from "@/components/admin/ApplyDiscountModal"
 import OrderMessages from "@/components/store/OrderMessages"
 import ExchangePanel from "@/components/admin/ExchangePanel"
+import PartialDeliveryPanel from "@/components/admin/PartialDeliveryPanel"
 import { cn } from "@/lib/utils"
 import { DIVISIONS, getDistricts, getAreaSuggestions } from "@/lib/bangladeshAddress"
 
@@ -51,6 +52,7 @@ const STATUS_BADGE_CLASS: Record<string, string> = {
   PACKED: "bg-indigo-50 text-indigo-700 border-indigo-200",
   SHIPPED: "bg-purple-50 text-purple-700 border-purple-200",
   DELIVERED: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  PARTIALLY_DELIVERED: "bg-orange-50 text-orange-700 border-orange-200",
   CANCELLED: "bg-rose-50 text-rose-700 border-rose-200",
   RETURNED: "bg-zinc-100 text-zinc-700 border-zinc-200",
 }
@@ -566,6 +568,8 @@ export default function OrderDetailsClient({
           )}
         </div>
       </div>
+
+      <PartialDeliveryPanel key={`${order.status}-${initialOrder.partialItemsConfirmed}`} order={{ ...initialOrder, status: order.status }} />
 
       <ExchangePanel order={{ ...initialOrder, status: order.status }} windowDays={initialOrder.exchangeWindowDays ?? 7} />
 

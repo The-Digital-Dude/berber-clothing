@@ -5,6 +5,7 @@ import { createConsignment, getConsignmentStatus } from "@/lib/steadfast"
 import { sendOrderDelivered, sendOrderStatusUpdate } from "@/lib/email"
 import { clawbackPointsForOrder } from "@/lib/loyalty"
 import { createAdminNotification } from "@/lib/adminNotifications"
+import { handleCourierPartialDelivery } from "@/lib/partialDelivery"
 
 export const dynamic = "force-dynamic"
 
@@ -135,7 +136,10 @@ export async function GET(req: NextRequest) {
     // the webhook handler already uses correctly.
     const statusMap: Record<string, string> = {
       delivered: "DELIVERED",
-      partial_delivered: "DELIVERED",
+      // Confirmed partial: settled below. The approval-pending form is the
+      // rider's word only (Steadfast: do not settle on it), so the order is left alone.
+      partial_delivered: "PARTIAL_DELIVERED",
+      partial_delivered_approval_pending: "PARTIAL_DELIVERED_PENDING",
       cancelled: "CANCELLED",
       returned: "RETURNED",
       partial_returned: "RETURNED",
@@ -192,6 +196,14 @@ export async function GET(req: NextRequest) {
           entityId: order.id,
         })
       }
+    }
+
+    // Confirmed partial delivery: PARTIALLY_DELIVERED order + item settlement.
+    // The status endpoint carries no cash figure, so a person confirms the
+    // collected amount unless a later webhook supplies it.
+    if (delivery && internalStatus === "PARTIAL_DELIVERED") {
+      const o = await prisma.order.findUnique({ where: { id: delivery.orderId }, select: { orderType: true } })
+      if (o && o.orderType !== "EXCHANGE") await handleCourierPartialDelivery(delivery.orderId, null)
     }
 
     return NextResponse.json({ status: result.status, internalStatus })

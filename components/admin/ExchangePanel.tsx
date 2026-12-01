@@ -280,7 +280,8 @@ export default function ExchangePanel({ order, windowDays }: Props) {
   }
 
   // ---------- Regular order ----------
-  if (order.status !== "DELIVERED" && exchanges.length === 0) return null
+  const canExchange = order.status === "DELIVERED" || (order.status === "PARTIALLY_DELIVERED" && order.partialItemsConfirmed)
+  if (!canExchange && exchanges.length === 0) return null
 
   return (
     <>
@@ -289,7 +290,7 @@ export default function ExchangePanel({ order, windowDays }: Props) {
           <div className="flex items-center gap-2 text-sm font-bold text-zinc-900">
             <ArrowLeftRight className="w-4 h-4 text-violet-600" /> Exchanges
           </div>
-          {order.status === "DELIVERED" && (
+          {canExchange && (
             <button onClick={() => setOpen(true)} className="px-3.5 py-1.5 rounded-xl bg-violet-600 text-white text-xs font-bold hover:bg-violet-700">
               Start exchange
             </button>
@@ -322,7 +323,7 @@ export default function ExchangePanel({ order, windowDays }: Props) {
 
             <div className="space-y-2">
               <p className="text-xs font-bold text-zinc-700">1. Items coming back (tick each one) and what replaces it</p>
-              {order.items.map((it: any) => {
+              {order.items.filter((it: any) => (it.deliveredQuantity ?? it.quantity) > 0).map((it: any) => {
                 const row = returns[it.id]
                 const blocked = inExchange.has(it.id)
                 return (

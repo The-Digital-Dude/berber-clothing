@@ -20,6 +20,7 @@ const STATUS_COLORS: Record<string, { label: string; cls: string }> = {
   PACKED:     { label: "Packed",     cls: "bg-purple-50 text-purple-700 border-purple-200/80" },
   SHIPPED:    { label: "Shipped",    cls: "bg-indigo-50 text-indigo-700 border-indigo-200/80" },
   DELIVERED:  { label: "Delivered",  cls: "bg-emerald-50 text-emerald-700 border-emerald-200/80" },
+  PARTIALLY_DELIVERED: { label: "Partial", cls: "bg-orange-50 text-orange-700 border-orange-200/80" },
   CANCELLED:  { label: "Cancelled",  cls: "bg-rose-50 text-rose-700 border-rose-200/80" },
   RETURNED:   { label: "Returned",   cls: "bg-orange-50 text-orange-700 border-orange-200/80" },
 }
@@ -472,7 +473,7 @@ export default function OrdersBulkClient({
                           <PanelRightOpen className="h-3.5 w-3.5 text-zinc-400" />
                           <span>Inspect</span>
                         </Button>
-                        {!["SHIPPED", "DELIVERED", "CANCELLED"].includes(order.status) && (
+                        {!["SHIPPED", "DELIVERED", "PARTIALLY_DELIVERED", "CANCELLED"].includes(order.status) && (
                           <Button
                             variant="ghost"
                             size="icon"

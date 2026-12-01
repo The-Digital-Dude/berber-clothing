@@ -23,13 +23,21 @@ function mapSteadfastStatus(sfStatus: string): {
         notifyCustomer: true,
       }
 
-    case "partial_delivered":
+    // The rider's word only: Steadfast says not to settle anything on
+    // *_approval_pending. Record it on the delivery, leave the order alone.
     case "partial_delivered_approval_pending":
       return {
+        deliveryStatus: "PARTIAL_DELIVERED_PENDING",
+        notifyCustomer: false,
+      }
+
+    // Confirmed partial delivery: the order becomes PARTIALLY_DELIVERED and
+    // handleCourierPartialDelivery() settles which items arrived. The customer
+    // email goes out from there, once the items are known.
+    case "partial_delivered":
+      return {
         deliveryStatus: "PARTIAL_DELIVERED",
-        orderStatus: "DELIVERED",
-        paymentStatus: "PAID",
-        notifyCustomer: true,
+        notifyCustomer: false,
       }
 
     case "in_transit":
@@ -76,6 +84,8 @@ function mapSteadfastStatus(sfStatus: string): {
 }
 
 import { getSteadfastConfig } from "@/lib/steadfast"
+import { handleCourierPartialDelivery } from "@/lib/partialDelivery"
+import { createAdminNotification } from "@/lib/adminNotifications"
 
 export async function POST(req: Request) {
   try {
@@ -210,6 +220,31 @@ export async function POST(req: Request) {
           status: mapped.orderStatus!,
           note: `Courier update from Steadfast: ${sfStatus.replace(/_/g, " ").toUpperCase()}`,
         }).catch((err) => console.error("[steadfast-webhook] Email notify failed:", err))
+      }
+    }
+
+    // A confirmed partial delivery changes what the order IS (some items back
+    // in our hands), so it gets its own handling: PARTIALLY_DELIVERED status,
+    // auto-matching of the delivered items from the cash collected, restock.
+    if (sfStatus.toLowerCase() === "partial_delivered") {
+      // Only fields explicitly about collected cash are trusted. A plain
+      // cod_amount may just be the original COD and would mis-match items.
+      const rawCash = payload.collected_amount ?? payload.collected_cod ?? payload.cod_collected ?? payload.collectedAmount
+      const cash = rawCash != null && rawCash !== "" && Number.isFinite(Number(rawCash)) ? Number(rawCash) : null
+      try {
+        if (order.orderType === "EXCHANGE") {
+          await createAdminNotification({
+            type: "partial_delivery_review",
+            title: "Exchange parcel partially delivered",
+            message: `${order.orderNumber} (${order.shippingName}) was partially delivered by Steadfast. Check the parcel and settle the exchange by hand.`,
+            link: `/admin/orders/${order.id}`,
+            entityId: order.id,
+          })
+        } else {
+          await handleCourierPartialDelivery(order.id, cash)
+        }
+      } catch (err) {
+        console.error("[steadfast-webhook] Partial delivery handling failed:", err)
       }
     }
 

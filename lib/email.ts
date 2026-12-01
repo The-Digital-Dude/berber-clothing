@@ -246,6 +246,7 @@ export async function sendOrderStatusUpdate(data: {
     PACKED: "Packed and ready for pickup",
     SHIPPED: "Shipped",
     DELIVERED: "Delivered",
+    PARTIALLY_DELIVERED: "Partially delivered",
     CANCELLED: "Cancelled",
     RETURNED: "Return processed",
   }

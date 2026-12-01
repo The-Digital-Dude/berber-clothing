@@ -12,6 +12,7 @@ const STATUS_PILLS = [
   { value: "PACKED", label: "Packed" },
   { value: "SHIPPED", label: "Shipped" },
   { value: "DELIVERED", label: "Delivered" },
+  { value: "PARTIALLY_DELIVERED", label: "Partial" },
   { value: "CANCELLED", label: "Cancelled" },
   { value: "RETURNED", label: "Returned" },
 ]

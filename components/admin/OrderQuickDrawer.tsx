@@ -252,7 +252,7 @@ export default function OrderQuickDrawer({
               {!order.delivery?.consignmentId ? (
                 <button
                   onClick={handleDispatchSteadfast}
-                  disabled={dispatching || ["CANCELLED", "DELIVERED"].includes(order.status)}
+                  disabled={dispatching || ["CANCELLED", "DELIVERED", "PARTIALLY_DELIVERED"].includes(order.status)}
                   className="w-full h-10 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-xs transition disabled:opacity-50"
                 >
                   <Zap className="w-3.5 h-3.5 text-amber-300" />
@@ -435,7 +435,7 @@ export default function OrderQuickDrawer({
                 <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-500 flex items-center gap-1.5">
                   <Package className="w-3.5 h-3.5" /> Order Items ({order.items?.length || 0})
                 </h3>
-                {!["SHIPPED", "DELIVERED", "CANCELLED"].includes(order.status) && (
+                {!["SHIPPED", "DELIVERED", "PARTIALLY_DELIVERED", "CANCELLED"].includes(order.status) && (
                   <button
                     onClick={() => setIsEditingItems(true)}
                     className="flex items-center gap-1 text-[11px] font-semibold text-amber-600 hover:text-amber-700 transition-colors"

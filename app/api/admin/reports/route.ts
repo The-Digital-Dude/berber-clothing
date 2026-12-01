@@ -63,7 +63,15 @@ export async function GET(req: Request) {
     // Exchange orders only carry the extra money (price difference + delivery),
     // so they count toward revenue but are not extra sales/orders.
     const totalOrders = orders.filter((o) => o.orderType !== "EXCHANGE").length
-    const totalRevenue = orders.reduce((sum, o) => sum + Number(o.total), 0)
+    // A settled partial delivery only counts what the customer actually received.
+    const unitsOf = (i: { quantity: number; deliveredQuantity: number | null }) => i.deliveredQuantity ?? i.quantity
+    const isSettledPartial = (o: (typeof orders)[number]) => o.status === "PARTIALLY_DELIVERED" && o.partialItemsConfirmed
+    const deliveredValue = (o: (typeof orders)[number]) => o.items.reduce((s, i) => s + Number(i.price) * unitsOf(i), 0)
+    const orderedValue = (o: (typeof orders)[number]) => o.items.reduce((s, i) => s + Number(i.price) * i.quantity, 0)
+    const totalRevenue = orders.reduce(
+      (sum, o) => sum + (isSettledPartial(o) && orderedValue(o) > 0 ? Number(o.total) * (deliveredValue(o) / orderedValue(o)) : Number(o.total)),
+      0
+    )
     const averageOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0
 
     // New Customers
@@ -114,8 +122,8 @@ export async function GET(req: Request) {
         if (!productStats[item.productId]) {
           productStats[item.productId] = { name: item.productName, units: 0, revenue: 0 }
         }
-        productStats[item.productId].units += item.quantity
-        productStats[item.productId].revenue += Number(item.price) * item.quantity
+        productStats[item.productId].units += unitsOf(item)
+        productStats[item.productId].revenue += Number(item.price) * unitsOf(item)
       })
     })
 
@@ -145,11 +153,17 @@ export async function GET(req: Request) {
     let netRevenue = 0
     let totalCOGS = 0
     for (const o of pnlOrders) {
-      const subtotal = Number(o.subtotal || 0)
-      const discount = Number(o.discount || 0)
+      let subtotal = Number(o.subtotal || 0)
+      let discount = Number(o.discount || 0)
+      if (isSettledPartial(o) && orderedValue(o) > 0) {
+        // Scale to the delivered share of the order (items, and the discount that applied to them)
+        const share = deliveredValue(o) / orderedValue(o)
+        subtotal *= share
+        discount *= share
+      }
       netRevenue += Math.max(0, subtotal - discount)
       for (const item of saleLines(o)) {
-        totalCOGS += Number(item.quantity) * Number(item.variant?.costPrice || 0)
+        totalCOGS += unitsOf(item) * Number(item.variant?.costPrice || 0)
       }
       totalCOGS -= restockedCostBack(o)
     }

@@ -561,3 +561,40 @@ export async function checkSteadfastFraud(phone: string, forceFresh = false): Pr
     return null
   }
 }
+
+/**
+ * The cash Steadfast actually collected for a PARTIALLY delivered parcel.
+ *
+ * Status endpoints carry no amount, but once Steadfast settles a payout, each
+ * parcel in it lists a `cod_amount`; for `partial_delivered` parcels that is
+ * the cash collected (verified: a payout's `amount` equals the sum of its
+ * delivered COD plus its partial parcels' cod_amount). So this only returns a
+ * value after the parcel has been included in a payout; null until then.
+ * Looks at the most recent payouts first and stops when it finds the parcel.
+ */
+export async function getCollectedAmountFromPayouts(consignmentId: string, maxPayouts = 15): Promise<number | null> {
+  const config = await getSteadfastConfig()
+  if (!config.apiKey || !config.secretKey || !consignmentId) return null
+  const wanted = String(consignmentId).trim()
+
+  const get = async (path: string) => {
+    const res = await fetch(`${config.baseUrl}${path}`, { method: "GET", headers: getHeaders(config), cache: "no-store" })
+    return res.ok ? res.json().catch(() => null) : null
+  }
+
+  try {
+    const list = await get("/payments")
+    const payments: any[] = Array.isArray(list?.payments) ? list.payments : []
+    for (const p of payments.slice(0, maxPayouts)) {
+      const detail = await get(`/payments/${encodeURIComponent(p.payment_id)}`)
+      const hit = (detail?.payment?.consignments || []).find((c: any) => String(c.consignment_id) === wanted)
+      if (hit) {
+        const amount = Number(hit.cod_amount)
+        return Number.isFinite(amount) && hit.status?.toLowerCase().startsWith("partial") ? amount : null
+      }
+    }
+  } catch {
+    // Treat any API failure as "not available yet"
+  }
+  return null
+}
