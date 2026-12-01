@@ -1,15 +1,14 @@
 import crypto from 'crypto';
+import { dhakaStamp } from '@/lib/dhaka';
 
 const merchantId = process.env.NAGAD_MERCHANT_ID || '';
 const privateKey = (process.env.NAGAD_MERCHANT_PRIVATE_KEY || '').replace(/\\n/g, '\n');
 const publicKey = (process.env.NAGAD_PUBLIC_KEY || '').replace(/\\n/g, '\n');
 const baseUrl = process.env.NAGAD_BASE_URL || 'http://sandbox.mynagad.com:10080';
 
-// Format: YYYYMMDDHHmmss
+// Format: YYYYMMDDHHmmss, in Bangladesh time (Asia/Dhaka) as the gateway expects
 function getFormattedDateTime(): string {
-  const now = new Date();
-  const pad = (n: number) => n.toString().padStart(2, '0');
-  return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  return dhakaStamp();
 }
 
 function generateRandomString(length = 20): string {

@@ -598,3 +598,41 @@ export async function getCollectedAmountFromPayouts(consignmentId: string, maxPa
   }
   return null
 }
+
+/**
+ * What Steadfast kept from the COD it collected: for each payout, the payout
+ * `amount` (cash collected) minus the `total` it actually paid out. That gap is
+ * delivery charges, COD fee and adjustments for returned parcels. Payouts are
+ * counted by the day Steadfast created them (Asia/Dhaka), inside [from, to).
+ * Returns null when the API is unreachable so callers can say "unavailable"
+ * instead of showing a misleading zero.
+ */
+export async function getCourierCostFromPayouts(from: Date, to: Date): Promise<{ cost: number; payouts: number } | null> {
+  const config = await getSteadfastConfig()
+  if (!config.apiKey || !config.secretKey) return null
+  try {
+    const res = await fetch(`${config.baseUrl}/payments`, {
+      method: "GET",
+      headers: getHeaders(config),
+      cache: "no-store",
+    })
+    if (!res.ok) return null
+    const data = await res.json()
+    if (!Array.isArray(data?.payments)) return null
+    let cost = 0
+    let payouts = 0
+    for (const p of data.payments) {
+      // "2026-11-07 15:37:45" is Dhaka local time (UTC+6)
+      const created = new Date(`${String(p.created_at).replace(" ", "T")}+06:00`)
+      if (Number.isNaN(created.getTime()) || created < from || created >= to) continue
+      const amount = Number(p.amount)
+      const total = Number(p.total)
+      if (!Number.isFinite(amount) || !Number.isFinite(total)) continue
+      cost += Math.max(0, amount - total)
+      payouts++
+    }
+    return { cost, payouts }
+  } catch {
+    return null
+  }
+}

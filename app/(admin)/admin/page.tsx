@@ -1,6 +1,7 @@
 import Link from "next/link"
 import prisma from "@/lib/prisma"
 import RevenueChart from "@/components/admin/RevenueChart"
+import { dhakaStartOfDay, loadOrders, summarize } from "@/lib/metrics"
 import {
   ShoppingCart, Users, Package, TrendingUp, Clock,
   RotateCcw, ArrowUpRight, ChevronRight, PlusCircle,
@@ -22,16 +23,16 @@ const STATUS_STYLES: Record<string, { label: string; cls: string }> = {
 
 export default async function DashboardPage() {
   const now = new Date()
-  const today = new Date(now); today.setHours(0, 0, 0, 0)
-  
-  const yesterday = new Date(today); yesterday.setDate(yesterday.getDate() - 1)
-  const sevenDaysAgo = new Date(today); sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6)
-  const thirtyDaysAgo = new Date(today); thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 29)
-  const sixtyDaysAgo = new Date(today); sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 59)
+  // Calendar days in Dhaka time, identical to Reports/Analytics/Inventory (see lib/metrics.ts)
+  const DAY = 24 * 60 * 60 * 1000
+  const today = dhakaStartOfDay(now)
+  const tomorrow = new Date(today.getTime() + DAY)
+  const yesterday = new Date(today.getTime() - DAY)
+  const sevenDaysAgo = new Date(today.getTime() - 6 * DAY)
+  const thirtyDaysAgo = new Date(today.getTime() - 29 * DAY)
+  const sixtyDaysAgo = new Date(today.getTime() - 59 * DAY)
 
   const [
-    ordersToday,
-    ordersYesterday,
     pendingOrders,
     customersTotal,
     newCustomersToday,
@@ -39,19 +40,11 @@ export default async function DashboardPage() {
     outOfStockCount,
     pendingReturns,
     unreadMessages,
-    revenueOrders7d,
-    revenueTodayAggr,
-    revenueYesterdayAggr,
-    revenue30dAggr,
-    revenuePrior30dAggr,
     recentOrders,
     exchangesAwaitingReturn,
+    partialsToReview,
     exchangeRefundsOwed,
   ] = await Promise.all([
-    // Today's orders count
-    prisma.order.count({ where: { createdAt: { gte: today }, orderType: { not: "EXCHANGE" } } }).catch(() => 0),
-    // Yesterday's orders count
-    prisma.order.count({ where: { createdAt: { gte: yesterday, lt: today }, orderType: { not: "EXCHANGE" } } }).catch(() => 0),
     // Orders needing action
     prisma.order.count({ where: { status: { in: ["PENDING", "CONFIRMED"] }, orderType: { not: "EXCHANGE" } } }).catch(() => 0),
     // Total customers
@@ -66,32 +59,6 @@ export default async function DashboardPage() {
     prisma.returnRequest.count({ where: { status: "PENDING" } }).catch(() => 0),
     // Unread support messages
     prisma.contactMessage.count({ where: { isRead: false } }).catch(() => 0),
-    // 7-day orders for chart
-    prisma.order.findMany({
-      where: { createdAt: { gte: sevenDaysAgo }, status: { not: "CANCELLED" } },
-      select: { createdAt: true, total: true },
-    }).catch(() => []),
-    // Revenue today
-    prisma.order.aggregate({
-      where: { createdAt: { gte: today }, status: { not: "CANCELLED" } },
-      _sum: { total: true },
-    }).catch(() => ({ _sum: { total: 0 } })),
-    // Revenue yesterday
-    prisma.order.aggregate({
-      where: { createdAt: { gte: yesterday, lt: today }, status: { not: "CANCELLED" } },
-      _sum: { total: true },
-    }).catch(() => ({ _sum: { total: 0 } })),
-    // Revenue 30d
-    prisma.order.aggregate({
-      where: { createdAt: { gte: thirtyDaysAgo }, status: { not: "CANCELLED" }, orderType: { not: "EXCHANGE" } },
-      _sum: { total: true },
-      _count: { id: true },
-    }).catch(() => ({ _sum: { total: 0 }, _count: { id: 0 } })),
-    // Revenue prior 30d (for MoM comparison)
-    prisma.order.aggregate({
-      where: { createdAt: { gte: sixtyDaysAgo, lt: thirtyDaysAgo }, status: { not: "CANCELLED" } },
-      _sum: { total: true },
-    }).catch(() => ({ _sum: { total: 0 } })),
     // Recent 6 orders
     prisma.order.findMany({
       take: 6,
@@ -103,6 +70,8 @@ export default async function DashboardPage() {
     }).catch(() => []),
     // Exchanges where the worn item hasn't come back yet
     prisma.order.count({ where: { orderType: "EXCHANGE", exchangeReturnStatus: "PENDING_PICKUP", status: { not: "CANCELLED" } } }).catch(() => 0),
+    // Partial deliveries where which items arrived hasn't been settled yet
+    prisma.order.count({ where: { status: "PARTIALLY_DELIVERED", partialItemsConfirmed: false } }).catch(() => 0),
     // Exchanges where a price-difference refund is still owed to the customer
     prisma.order.aggregate({
       where: { orderType: "EXCHANGE", exchangeRefundAmount: { gt: 0 }, exchangeRefundPaidAt: null, status: { not: "CANCELLED" } },
@@ -111,39 +80,45 @@ export default async function DashboardPage() {
     }).catch(() => ({ _sum: { exchangeRefundAmount: 0 }, _count: { id: 0 } })),
   ])
 
-  // Revenue chart by day
+  // Sales numbers: delivered orders only, net of discount, by order date (lib/metrics.ts)
+  const { orders: recentWindowOrders, sources } = await loadOrders({ from: sixtyDaysAgo, to: tomorrow })
+  const within = (from: Date, to: Date) => recentWindowOrders.filter((o) => o.createdAt >= from && o.createdAt < to)
+  const todaySummary = summarize(within(today, tomorrow), sources)
+  const yesterdaySummary = summarize(within(yesterday, today), sources)
+  const summary30d = summarize(within(thirtyDaysAgo, tomorrow), sources)
+  const summaryPrior30d = summarize(within(sixtyDaysAgo, thirtyDaysAgo), sources)
+
+  const ordersToday = todaySummary.placed
+  const ordersYesterday = yesterdaySummary.placed
+
+  // Revenue chart by day (net sales; "orders" = orders placed that day)
   const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
   const revenueByDay = Array.from({ length: 7 }, (_, i) => {
-    const date = new Date(sevenDaysAgo)
-    date.setDate(date.getDate() + i)
-    const dayOrders = revenueOrders7d.filter(
-      (o) => new Date(o.createdAt).toDateString() === date.toDateString()
-    )
-    const total = dayOrders.reduce((s, o) => s + Number(o.total), 0)
+    const dayStart = new Date(sevenDaysAgo.getTime() + i * DAY)
+    const day = summarize(within(dayStart, new Date(dayStart.getTime() + DAY)), sources)
+    const shifted = new Date(dayStart.getTime() + 6 * 60 * 60 * 1000) // Dhaka wall-clock date
     return {
-      name: dayNames[date.getDay()],
-      dateLabel: date.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
-      total,
-      orders: dayOrders.length,
+      name: dayNames[shifted.getUTCDay()],
+      dateLabel: shifted.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }),
+      total: Math.round(day.netSales),
+      orders: day.placed,
     }
   })
 
-  const revToday = Number(revenueTodayAggr._sum.total || 0)
-  const revYesterday = Number(revenueYesterdayAggr._sum.total || 0)
-  const rev30d = Number(revenue30dAggr._sum.total || 0)
-  const revPrior30d = Number(revenuePrior30dAggr._sum.total || 0)
+  const revToday = Math.round(todaySummary.netSales)
+  const revYesterday = Math.round(yesterdaySummary.netSales)
+  const rev30d = Math.round(summary30d.netSales)
+  const revPrior30d = Math.round(summaryPrior30d.netSales)
 
   // Trends
   const dayTrend = revYesterday > 0 ? ((revToday - revYesterday) / revYesterday) * 100 : revToday > 0 ? 100 : 0
   const momTrend = revPrior30d > 0 ? ((rev30d - revPrior30d) / revPrior30d) * 100 : rev30d > 0 ? 100 : 0
-  const aovToday = ordersToday > 0 ? Math.round(revToday / ordersToday) : 0
+  const aovToday = todaySummary.deliveredOrders > 0 ? Math.round(revToday / todaySummary.deliveredOrders) : 0
 
-  const dateLabel = now.toLocaleDateString("en-US", {
-    weekday: "long",
+  const dateLabel = now.toLocaleDateString("en-US", { timeZone: "Asia/Dhaka", weekday: "long",
     month: "long",
     day: "numeric",
-    year: "numeric",
-  })
+    year: "numeric", })
 
   // Triage alert queue
   const alerts = [
@@ -180,6 +155,15 @@ export default async function DashboardPage() {
       label: "Low Stock",
       count: lowStockCount,
       text: `${lowStockCount} variant${lowStockCount > 1 ? "s" : ""} low on inventory`,
+      badgeColor: "bg-orange-100 text-orange-800 border-orange-200",
+      pillBg: "bg-orange-50/80 hover:bg-orange-100/80 border-orange-200 text-orange-900",
+    },
+    partialsToReview > 0 && {
+      href: "/admin/orders?status=PARTIALLY_DELIVERED",
+      icon: Package,
+      label: "Partial Delivery",
+      count: partialsToReview,
+      text: `${partialsToReview} partial deliver${partialsToReview > 1 ? "ies" : "y"} need settling`,
       badgeColor: "bg-orange-100 text-orange-800 border-orange-200",
       pillBg: "bg-orange-50/80 hover:bg-orange-100/80 border-orange-200 text-orange-900",
     },
@@ -286,7 +270,7 @@ export default async function DashboardPage() {
       {/* Comparative KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
-          title="Revenue Today"
+          title="Net Sales Today (Delivered)"
           value={`৳${revToday.toLocaleString()}`}
           sub={
             dayTrend === 0
@@ -311,7 +295,7 @@ export default async function DashboardPage() {
           href="/admin/orders"
         />
         <KpiCard
-          title="30-Day Gross Revenue"
+          title="30-Day Net Sales (Delivered)"
           value={`৳${rev30d.toLocaleString()}`}
           sub={
             momTrend === 0
@@ -419,7 +403,7 @@ export default async function DashboardPage() {
                         ৳{Number(order.total).toLocaleString()}
                       </p>
                       <p className="text-[10px] text-zinc-400">
-                        {new Date(order.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                        {new Date(order.createdAt).toLocaleTimeString("en-US", { timeZone: "Asia/Dhaka", hour: "2-digit", minute: "2-digit" })}
                       </p>
                     </div>
                   </Link>

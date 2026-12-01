@@ -324,8 +324,8 @@ export default function OrdersBulkClient({
                           <span className="mt-0.5 w-fit rounded-full bg-violet-600 px-2 py-0.5 text-[10px] font-bold text-white">EXCHANGE</span>
                         )}
                         <span className="text-[11px] text-zinc-400 mt-0.5 whitespace-nowrap">
-                          {new Date(order.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}{" "}
-                          · {new Date(order.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                          {new Date(order.createdAt).toLocaleDateString("en-US", { timeZone: "Asia/Dhaka", month: "short", day: "numeric" })}{" "}
+                          · {new Date(order.createdAt).toLocaleTimeString("en-US", { timeZone: "Asia/Dhaka", hour: "2-digit", minute: "2-digit" })}
                         </span>
                       </div>
                     </TableCell>

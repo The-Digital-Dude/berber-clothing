@@ -1,16 +1,24 @@
 import prisma from "@/lib/prisma"
+import { bucketOf, valueOfOrder } from "@/lib/metrics"
 
 // Auto-assign segment tags based on purchase behaviour.
 // Called after order placement and on-demand from admin.
 export async function refreshCustomerSegments(userId: string) {
   const orders = await prisma.order.findMany({
     where: { userId, status: { notIn: ["CANCELLED", "RETURNED"] } },
-    select: { total: true, createdAt: true },
+    select: {
+      id: true, createdAt: true, status: true, orderType: true, subtotal: true, discount: true, shippingCharge: true, total: true,
+      paymentMethod: true, paymentStatus: true, partialItemsConfirmed: true, partialCollectedAmount: true,
+      items: { select: { productId: true, quantity: true, deliveredQuantity: true, price: true, exchangeReplacesItemId: true, exchangeReturnStatus: true } },
+    },
     orderBy: { createdAt: "desc" },
   })
 
-  const totalSpent = orders.reduce((s, o) => s + Number(o.total), 0)
-  const orderCount = orders.length
+  // Same definitions as Reports/Customers: spend = net sales of delivered orders,
+  // order count = delivered orders (exchange orders are not orders of their own).
+  const noSources = new Map<string, { productId: string }>()
+  const totalSpent = orders.reduce((s, o) => s + valueOfOrder(o as any, noSources).netSales, 0)
+  const orderCount = orders.filter((o) => o.orderType !== "EXCHANGE" && bucketOf(o as any) === "SALE").length
   const daysSinceLastOrder = orders[0]
     ? (Date.now() - new Date(orders[0].createdAt).getTime()) / 86400000
     : Infinity

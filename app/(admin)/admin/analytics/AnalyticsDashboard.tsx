@@ -130,11 +130,11 @@ export default function AnalyticsDashboard({
 
       {/* ── KPIs ─────────────────────────────────────────────────────────── */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard label="Revenue (30d)" value={fmt(revenue30d)}
+        <KpiCard label="Net Sales (30d, delivered)" value={fmt(revenue30d)}
           sub={`৳${revenue7d.toLocaleString()} last 7d`}
           icon={TrendingUp} accent="bg-amber-50 text-amber-500" />
         <KpiCard label="Orders (30d)" value={String(orderCount30d)}
-          sub={`Avg order ৳${aov.toLocaleString()}`}
+          sub={`Avg delivered order ৳${aov.toLocaleString()}`}
           icon={ShoppingCart} accent="bg-blue-50 text-blue-500" />
         <KpiCard label="New Customers (30d)" value={String(newCustomers)}
           sub={`${totalCustomers.toLocaleString()} total`}
@@ -148,7 +148,7 @@ export default function AnalyticsDashboard({
       <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
         <div className="flex items-center justify-between mb-5">
           <div>
-            <SectionTitle>Revenue — Last 30 Days</SectionTitle>
+            <SectionTitle>Net Sales (Delivered) — Last 30 Days</SectionTitle>
             <p className="text-xs text-gray-400 -mt-3">Excludes cancelled orders</p>
           </div>
           <div className="flex items-center gap-4 text-xs text-gray-500">

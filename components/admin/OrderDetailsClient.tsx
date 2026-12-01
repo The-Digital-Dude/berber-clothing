@@ -532,7 +532,7 @@ export default function OrderDetailsClient({
             </div>
             <p className="text-xs text-zinc-400 mt-1 flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5" />
-              <span>Placed {new Date(order.createdAt).toLocaleDateString()} at {new Date(order.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+              <span>Placed {new Date(order.createdAt).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka" })} at {new Date(order.createdAt).toLocaleTimeString("en-US", { timeZone: "Asia/Dhaka", hour: "2-digit", minute: "2-digit" })}</span>
             </p>
           </div>
         </div>
@@ -1372,7 +1372,7 @@ export default function OrderDetailsClient({
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-zinc-900">{log.status}</span>
                     <span className="text-[10px] text-zinc-400 font-mono">
-                      {new Date(log.createdAt).toLocaleDateString()} {new Date(log.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                      {new Date(log.createdAt).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka" })} {new Date(log.createdAt).toLocaleTimeString("en-US", { timeZone: "Asia/Dhaka", hour: "2-digit", minute: "2-digit" })}
                     </span>
                   </div>
                   {log.note && <p className="text-zinc-500 text-[11px] mt-0.5 leading-relaxed">{log.note}</p>}

@@ -422,7 +422,7 @@ export default function BespokeOrdersAdminClient({ initialOrders = [] }: { initi
                           {item.orderNumber}
                         </div>
                         <div className="text-xs text-gray-400 mt-0.5">
-                          {new Date(item.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                          {new Date(item.createdAt).toLocaleDateString("en-US", { timeZone: "Asia/Dhaka", month: "short", day: "numeric" })}
                         </div>
                       </td>
 

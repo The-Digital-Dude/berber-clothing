@@ -168,7 +168,7 @@ export default async function OrderConfirmationPage({
                       </p>
                       {log && (
                         <p className="text-[10px] text-berber-text-muted text-center">
-                          {new Date(log.createdAt).toLocaleDateString("en-BD", { day: "numeric", month: "short" })}
+                          {new Date(log.createdAt).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka", day: "numeric", month: "short" })}
                         </p>
                       )}
                     </div>

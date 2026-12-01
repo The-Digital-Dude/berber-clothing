@@ -64,7 +64,7 @@ export default function DraftOrdersClient({ drafts }: { drafts: Draft[] }) {
                   <span className={`px-2 py-0.5 rounded text-xs font-medium ${STATUS_BADGE[d.status] ?? ""}`}>{d.status}</span>
                 </td>
                 <td className="px-4 py-2 text-gray-500 text-xs">
-                  {d.expiresAt ? new Date(d.expiresAt).toLocaleDateString() : "—"}
+                  {d.expiresAt ? new Date(d.expiresAt).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka" }) : "—"}
                 </td>
                 <td className="px-4 py-2 flex gap-2">
                   <button onClick={() => copyLink(d.id)} className="text-xs text-blue-600 hover:underline">Copy Link</button>

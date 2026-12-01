@@ -139,14 +139,12 @@ export default async function AuditLogPage({
                 logs.map((log) => (
                   <tr key={log.id} className="hover:bg-zinc-50/80 transition-colors">
                     <td className="px-5 py-3.5 text-zinc-600 font-medium whitespace-nowrap">
-                      {new Date(log.createdAt).toLocaleString("en-GB", {
-                        day: "numeric",
+                      {new Date(log.createdAt).toLocaleString("en-GB", { timeZone: "Asia/Dhaka", day: "numeric",
                         month: "short",
                         year: "numeric",
                         hour: "2-digit",
                         minute: "2-digit",
-                        second: "2-digit",
-                      })}
+                        second: "2-digit", })}
                     </td>
 
                     <td className="px-4 py-3.5">

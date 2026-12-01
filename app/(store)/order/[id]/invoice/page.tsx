@@ -35,7 +35,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           <div className="text-right">
             <p className="text-xs uppercase tracking-widest text-berber-text-muted font-bold">Invoice</p>
             <p className="font-mono font-bold">{order.orderNumber}</p>
-            <p className="text-xs text-berber-text-muted mt-1">{new Date(order.createdAt).toLocaleDateString("en-BD")}</p>
+            <p className="text-xs text-berber-text-muted mt-1">{new Date(order.createdAt).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka" })}</p>
           </div>
         </div>
 

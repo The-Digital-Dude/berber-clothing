@@ -156,7 +156,7 @@ export function PageClient({ data }: { data: Page[] }) {
                       {p.isPublished ? "Published" : "Draft"}
                     </Badge>
                   </TableCell>
-                  <TableCell>{new Date(p.updatedAt).toLocaleDateString("en-BD")}</TableCell>
+                  <TableCell>{new Date(p.updatedAt).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka" })}</TableCell>
                   <TableCell className="text-right space-x-2">
                     <Button variant="outline" size="sm" onClick={() => openEdit(p)}>Edit</Button>
                     <Button variant="destructive" size="sm" onClick={() => handleDelete(p.id, p.title)}>Delete</Button>

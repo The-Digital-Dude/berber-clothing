@@ -1,23 +1,30 @@
 import { NextRequest, NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
 import { requireAdmin } from "@/lib/auth"
+import { loadOrders, rangeFor, saleLinesOf } from "@/lib/metrics"
 
 export async function GET(req: NextRequest) {
   const session = await requireAdmin()
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
-  const days = Number(req.nextUrl.searchParams.get("days") || 30)
-  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000)
-
-  // Top products by revenue
-  const topByRevenue = await prisma.orderItem.groupBy({
-    by: ["productId"],
-    where: { order: { createdAt: { gte: since }, status: { not: "CANCELLED" } } },
-    _sum: { price: true, quantity: true },
-    _count: { id: true },
-    orderBy: { _sum: { price: "desc" } },
-    take: 20,
-  })
+  // Delivered units only, same window and definitions as Reports (lib/metrics.ts)
+  const days = Math.max(1, Math.min(365, Number(req.nextUrl.searchParams.get("days") || 30)))
+  const { from: since, to } = rangeFor(days)
+  const { orders, sources } = await loadOrders({ from: since, to })
+  const stats = new Map<string, { revenue: number; units: number; orderIds: Set<string> }>()
+  for (const o of orders) {
+    for (const l of saleLinesOf(o, sources)) {
+      const row = stats.get(l.productId) ?? { revenue: 0, units: 0, orderIds: new Set<string>() }
+      row.revenue += l.price * l.units
+      row.units += l.units
+      row.orderIds.add(o.id)
+      stats.set(l.productId, row)
+    }
+  }
+  const topByRevenue = [...stats.entries()]
+    .map(([productId, v]) => ({ productId, revenue: v.revenue, units: v.units, orders: v.orderIds.size }))
+    .sort((a, b) => b.revenue - a.revenue)
+    .slice(0, 20)
 
   const productIds = topByRevenue.map(r => r.productId)
   const products = await prisma.product.findMany({
@@ -36,12 +43,12 @@ export async function GET(req: NextRequest) {
 
   const rows = topByRevenue.map(r => ({
     product: productMap[r.productId] || { id: r.productId, name: "Unknown", slug: "" },
-    revenue: Number(r._sum.price || 0),
-    unitsSold: r._sum.quantity || 0,
-    orders: r._count.id,
+    revenue: r.revenue,
+    unitsSold: r.units,
+    orders: r.orders,
     views: viewMap[r.productId] || 0,
     conversionRate: viewMap[r.productId]
-      ? ((r._count.id / viewMap[r.productId]) * 100).toFixed(1) + "%"
+      ? ((r.orders / viewMap[r.productId]) * 100).toFixed(1) + "%"
       : "—",
   }))
 

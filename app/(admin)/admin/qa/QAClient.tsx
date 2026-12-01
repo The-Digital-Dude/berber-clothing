@@ -81,7 +81,7 @@ export default function QAClient({ data }: { data: any[] }) {
               <div>
                 <p className="font-semibold">{q.question}</p>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  {q.guestName || q.userId || "Anonymous"} · {q.product?.name} · {new Date(q.createdAt).toLocaleDateString("en-BD")}
+                  {q.guestName || q.userId || "Anonymous"} · {q.product?.name} · {new Date(q.createdAt).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka" })}
                 </p>
               </div>
               <div className="flex items-center gap-1 shrink-0">

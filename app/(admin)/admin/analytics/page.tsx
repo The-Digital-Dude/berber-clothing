@@ -2,6 +2,7 @@ import prisma from "@/lib/prisma"
 import { requireAdmin } from "@/lib/adminAuth"
 import { redirect } from "next/navigation"
 import AnalyticsDashboard from "./AnalyticsDashboard"
+import { dhakaDateKey, loadOrders, rangeFor, summarize, dailyNetSales } from "@/lib/metrics"
 
 export const dynamic = "force-dynamic"
 
@@ -9,14 +10,12 @@ export default async function AnalyticsPage() {
   const { error } = await requireAdmin()
   if (error) redirect("/admin/login")
 
-  const now = new Date()
-  const d30 = new Date(now); d30.setDate(d30.getDate() - 29); d30.setHours(0, 0, 0, 0)
-  const d7  = new Date(now); d7.setDate(d7.getDate() - 6);   d7.setHours(0, 0, 0, 0)
-  const d90 = new Date(now); d90.setDate(d90.getDate() - 89); d90.setHours(0, 0, 0, 0)
+  // Same Dhaka calendar-day windows and sales definition as Dashboard/Reports/Inventory (lib/metrics.ts)
+  const { from: d30, to: windowEnd } = rangeFor(30)
+  const { from: d7 } = rangeFor(7)
+  const { from: d90 } = rangeFor(90)
 
   const [
-    // Revenue: daily for last 30 days
-    revenueOrders,
     // Funnel: last 30 days
     funnelCounts,
     // Top products by page views (last 30 days)
@@ -29,12 +28,6 @@ export default async function AnalyticsPage() {
     zeroResultSearches,
     // Order counts by status
     ordersByStatus,
-    // Revenue KPIs
-    revenue7d,
-    revenue30d,
-    revenue90d,
-    // AOV
-    aovData,
     // New customers last 30d
     newCustomers,
     // Total customers
@@ -42,11 +35,6 @@ export default async function AnalyticsPage() {
     // Repeat customers (more than 1 order)
     repeatCustomers,
   ] = await Promise.all([
-    prisma.order.findMany({
-      where: { createdAt: { gte: d30 }, status: { not: "CANCELLED" } },
-      select: { createdAt: true, total: true },
-    }).catch(() => []),
-
     prisma.funnelEvent.groupBy({
       by: ["event"],
       _count: { event: true },
@@ -90,31 +78,41 @@ export default async function AnalyticsPage() {
 
     prisma.order.groupBy({
       by: ["status"],
+      where: { orderType: { not: "EXCHANGE" } },
       _count: { status: true },
     }).catch(() => []),
 
-    prisma.order.aggregate({ where: { createdAt: { gte: d7 }, status: { not: "CANCELLED" } }, _sum: { total: true } }).catch(() => ({ _sum: { total: 0 } })),
-    prisma.order.aggregate({ where: { createdAt: { gte: d30 }, status: { not: "CANCELLED" } }, _sum: { total: true } }).catch(() => ({ _sum: { total: 0 } })),
-    prisma.order.aggregate({ where: { createdAt: { gte: d90 }, status: { not: "CANCELLED" } }, _sum: { total: true } }).catch(() => ({ _sum: { total: 0 } })),
-
-    prisma.order.aggregate({ where: { createdAt: { gte: d30 }, status: { not: "CANCELLED" }, orderType: { not: "EXCHANGE" } }, _avg: { total: true }, _count: true }).catch(() => ({ _avg: { total: 0 }, _count: 0 })),
-
     prisma.user.count({ where: { role: "CUSTOMER", createdAt: { gte: d30 } } }).catch(() => 0),
     prisma.user.count({ where: { role: "CUSTOMER" } }).catch(() => 0),
-    prisma.order.groupBy({ by: ["userId"], _count: { userId: true }, having: { userId: { _count: { gt: 1 } } } }).then(r => r.length).catch(() => 0),
+    // Repeat customers: registered customers with more than one delivered order
+    prisma.order.groupBy({
+      by: ["userId"],
+      where: { userId: { not: null }, status: { in: ["DELIVERED", "PARTIALLY_DELIVERED"] }, orderType: { not: "EXCHANGE" } },
+      _count: { userId: true },
+      having: { userId: { _count: { gt: 1 } } },
+    }).then(r => r.length).catch(() => 0),
   ])
 
-  // Build 30-day revenue chart
+  // Sales: delivered orders only, net of discount, by order date
+  const { orders: salesOrders, sources } = await loadOrders({ from: d90, to: windowEnd })
+  const inWindow = (from: Date) => salesOrders.filter((o) => o.createdAt >= from)
+  const sum7 = summarize(inWindow(d7), sources)
+  const sum30 = summarize(inWindow(d30), sources)
+  const sum90 = summarize(inWindow(d90), sources)
+  const dailySales = dailyNetSales(inWindow(d30), sources)
+  const revenue7d = { _sum: { total: Math.round(sum7.netSales) } }
+  const revenue30d = { _sum: { total: Math.round(sum30.netSales) } }
+  const revenue90d = { _sum: { total: Math.round(sum90.netSales) } }
+  const aovData = { _avg: { total: sum30.aov }, _count: sum30.placed }
+
+  // Build 30-day revenue chart (net sales per Dhaka day)
   const dayMs = 86400000
   const revenueByDay = Array.from({ length: 30 }, (_, i) => {
     const date = new Date(d30.getTime() + i * dayMs)
-    const ds = date.toDateString()
-    const total = revenueOrders
-      .filter(o => new Date(o.createdAt).toDateString() === ds)
-      .reduce((s, o) => s + Number(o.total), 0)
+    const shifted = new Date(date.getTime() + 6 * 60 * 60 * 1000)
     return {
-      date: date.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
-      total,
+      date: shifted.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }),
+      total: Math.round(dailySales[dhakaDateKey(date)] || 0),
     }
   })
 

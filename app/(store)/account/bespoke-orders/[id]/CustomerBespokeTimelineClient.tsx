@@ -73,7 +73,7 @@ export default function CustomerBespokeTimelineClient({ order }: { order: any })
               Commission #{order.orderNumber}
             </h1>
             <p className="text-xs text-berber-text-muted">
-              Commissioned on {new Date(order.createdAt).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}
+              Commissioned on {new Date(order.createdAt).toLocaleDateString("en-US", { timeZone: "Asia/Dhaka", year: "numeric", month: "long", day: "numeric" })}
             </p>
           </div>
 
@@ -232,7 +232,7 @@ export default function CustomerBespokeTimelineClient({ order }: { order: any })
                       <div className="flex justify-between items-start">
                         <h4 className="text-xs font-bold text-berber-black">{log.title}</h4>
                         <span className="text-[10px] text-berber-text-muted">
-                          {new Date(log.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                          {new Date(log.createdAt).toLocaleDateString("en-US", { timeZone: "Asia/Dhaka", month: "short", day: "numeric" })}
                         </span>
                       </div>
                       {log.description && (

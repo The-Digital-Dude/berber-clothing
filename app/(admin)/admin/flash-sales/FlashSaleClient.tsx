@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/dialog"
 import { Zap, Clock, Trash2, Check, Sparkles, Layers, Eye, Calendar, Tag } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { fromDhakaLocal, toDhakaDateTimeLocal } from "@/lib/dhaka"
 
 type FlashSale = {
   id: string
@@ -72,17 +73,17 @@ export function FlashSaleClient({
   const [scope, setScope] = useState("SITEWIDE")
   const [productId, setProductId] = useState("")
   const [categoryId, setCategoryId] = useState("")
-  const [startsAt, setStartsAt] = useState(new Date().toISOString().slice(0, 16))
+  const [startsAt, setStartsAt] = useState(toDhakaDateTimeLocal(new Date()))
   const [endsAt, setEndsAt] = useState(
-    new Date(Date.now() + 24 * 3600 * 1000).toISOString().slice(0, 16)
+    toDhakaDateTimeLocal(new Date(Date.now() + 24 * 3600 * 1000))
   )
   const [saving, setSaving] = useState(false)
 
   // Duration quick presets
   const applyDurationPreset = (hours: number) => {
-    const startMs = startsAt ? new Date(startsAt).getTime() : Date.now()
+    const startMs = startsAt ? fromDhakaLocal(startsAt).getTime() : Date.now()
     const targetMs = startMs + hours * 3600 * 1000
-    setEndsAt(new Date(targetMs).toISOString().slice(0, 16))
+    setEndsAt(toDhakaDateTimeLocal(targetMs))
     toast.success(`Set duration to +${hours >= 24 ? `${hours / 24} days` : `${hours} hours`}`)
   }
 
@@ -105,8 +106,8 @@ export function FlashSaleClient({
           scope,
           productId: scope === "PRODUCT" ? productId : null,
           categoryId: scope === "CATEGORY" ? categoryId : null,
-          startsAt,
-          endsAt,
+          startsAt: fromDhakaLocal(startsAt).toISOString(),
+          endsAt: fromDhakaLocal(endsAt).toISOString(),
         }),
       })
 
@@ -436,8 +437,8 @@ export function FlashSaleClient({
                     </TableCell>
 
                     <TableCell className="text-zinc-500 font-mono text-[11px]">
-                      <div>{new Date(s.startsAt).toLocaleDateString()} → {new Date(s.endsAt).toLocaleDateString()}</div>
-                      <div className="text-[10px] text-zinc-400">Ends {new Date(s.endsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</div>
+                      <div>{new Date(s.startsAt).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka" })} → {new Date(s.endsAt).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka" })}</div>
+                      <div className="text-[10px] text-zinc-400">Ends {new Date(s.endsAt).toLocaleTimeString("en-US", { timeZone: "Asia/Dhaka", hour: "2-digit", minute: "2-digit" })}</div>
                     </TableCell>
 
                     <TableCell>

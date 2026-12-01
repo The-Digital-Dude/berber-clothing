@@ -2,7 +2,7 @@ import prisma from "@/lib/prisma"
 import { requireAdmin } from "@/lib/adminAuth"
 import { redirect } from "next/navigation"
 import { DeliveryClient } from "./DeliveryClient"
-import { startOfMonth, endOfMonth } from "date-fns"
+import { deliveryBucket, rangeFor } from "@/lib/metrics"
 import { Truck, Send, CheckCircle2, AlertTriangle, Clock, Zap, Settings } from "lucide-react"
 import Link from "next/link"
 import { getSteadfastConfig } from "@/lib/steadfast"
@@ -40,36 +40,37 @@ export default async function DeliveryPage({
 
   const isConfigured = Boolean(config.apiKey && config.secretKey)
 
-  const now = new Date()
-  const startMonth = startOfMonth(now)
-  const endMonth = endOfMonth(now)
-
-  const monthStats = await prisma.delivery.groupBy({
-    by: ["status"],
-    where: {
-      createdAt: {
-        gte: startMonth,
-        lte: endMonth,
-      },
-    },
-    _count: {
-      _all: true,
-    },
+  // Tiles cover deliveries of orders placed in the last 30 calendar days (Dhaka), the same
+  // window as every report. Each delivery lands in exactly one bucket, so the tiles add up
+  // to the total (see deliveryBucket in lib/metrics.ts).
+  const { from: windowFrom, to: windowTo } = rangeFor(30)
+  const windowDeliveries = await prisma.delivery.findMany({
+    where: { order: { createdAt: { gte: windowFrom, lt: windowTo } } },
+    select: { status: true, order: { select: { status: true } } },
   })
-
-  const stats = {
-    totalSent: 0,
-    inTransit: 0,
-    delivered: 0,
-    failed: 0,
+  const stats = { totalSent: 0, inTransit: 0, pending: 0, delivered: 0, partial: 0, failed: 0, allTime: deliveries.length }
+  for (const d of windowDeliveries) {
+    stats.totalSent++
+    const b = deliveryBucket(d.status)
+    if (b === "IN_TRANSIT") stats.inTransit++
+    else if (b === "PENDING" || b === "HOLD") stats.pending++
+    else if (b === "DELIVERED") stats.delivered++
+    else if (b === "PARTIAL") stats.partial++
+    else stats.failed++ // CANCELLED, RETURNED, FAILED
   }
 
-  monthStats.forEach((stat) => {
-    stats.totalSent += stat._count._all
-    if (stat.status === "IN_TRANSIT" || stat.status === "PICKED_UP" || stat.status === "in_review") stats.inTransit += stat._count._all
-    if (stat.status === "DELIVERED" || stat.status === "delivered" || stat.status === "partial_delivered") stats.delivered += stat._count._all
-    if (stat.status === "FAILED" || stat.status === "RETURNED" || stat.status === "returned" || stat.status === "cancelled") stats.failed += stat._count._all
+  // Orders vs courier: where the two systems disagree (all time)
+  const allDeliveries = await prisma.delivery.findMany({ select: { status: true, order: { select: { status: true } } } })
+  const orderDeliveredCourierNot = allDeliveries.filter(
+    (d) => d.order.status === "DELIVERED" && deliveryBucket(d.status) !== "DELIVERED"
+  ).length
+  const courierDeliveredOrderNot = allDeliveries.filter(
+    (d) => deliveryBucket(d.status) === "DELIVERED" && d.order.status !== "DELIVERED"
+  ).length
+  const shippedWithoutCourier = await prisma.order.count({
+    where: { status: { in: ["SHIPPED", "DELIVERED", "PARTIALLY_DELIVERED"] }, delivery: null, orderType: { not: "EXCHANGE" } },
   })
+  const mismatches = { orderDeliveredCourierNot, courierDeliveredOrderNot, shippedWithoutCourier }
 
   const formattedData = deliveries.map((d) => ({
     id: d.id,
@@ -133,7 +134,7 @@ export default async function DeliveryPage({
         </div>
       )}
 
-      <DeliveryClient data={formattedData} stats={stats} />
+      <DeliveryClient data={formattedData} stats={stats} mismatches={mismatches} />
     </div>
   )
 }

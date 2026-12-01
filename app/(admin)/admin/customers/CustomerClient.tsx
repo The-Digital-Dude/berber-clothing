@@ -275,7 +275,7 @@ export function CustomerClient({
                               )}
                             </div>
                             <span className="text-[11px] text-zinc-600 block mt-0.5">
-                              Joined {new Date(c.joinedDate).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}
+                              Joined {new Date(c.joinedDate).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka", month: "short", year: "numeric" })}
                             </span>
                           </div>
                         </div>
@@ -332,11 +332,9 @@ export function CustomerClient({
                       <TableCell className="py-3.5 text-xs text-zinc-600">
                         {c.lastOrderAt ? (
                           <span className="text-[11px]">
-                            {new Date(c.lastOrderAt).toLocaleDateString("en-GB", {
-                              day: "numeric",
+                            {new Date(c.lastOrderAt).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka", day: "numeric",
                               month: "short",
-                              year: "numeric",
-                            })}
+                              year: "numeric", })}
                           </span>
                         ) : (
                           "—"
@@ -543,11 +541,9 @@ export function CustomerClient({
                         <div>
                           <p className="font-bold text-zinc-900 font-mono">#{o.orderNumber}</p>
                           <p className="text-[11px] text-zinc-600 mt-0.5">
-                            {new Date(o.createdAt).toLocaleDateString("en-GB", {
-                              day: "numeric",
+                            {new Date(o.createdAt).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka", day: "numeric",
                               month: "short",
-                              year: "numeric",
-                            })}
+                              year: "numeric", })}
                           </p>
                         </div>
                         <div className="flex items-center gap-3">

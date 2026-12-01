@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma"
 import { requireAdmin } from "@/lib/auth"
 import { sendGiftCardEmail } from "@/lib/email"
 import crypto from "crypto"
+import { parseDateInput } from "@/lib/dhaka"
 
 export async function GET() {
   const session = await requireAdmin()
@@ -27,7 +28,7 @@ export async function POST(req: Request) {
       senderEmail: data.senderEmail || null,
       recipientEmail: data.recipientEmail,
       message: data.message || null,
-      expiresAt: data.expiresAt ? new Date(data.expiresAt) : null,
+      expiresAt: data.expiresAt ? parseDateInput(data.expiresAt, { endOfDay: true }) : null,
     },
   })
 

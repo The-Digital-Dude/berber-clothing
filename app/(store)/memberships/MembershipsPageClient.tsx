@@ -47,7 +47,7 @@ export default function MembershipsPageClient({ plans, activeSub }: { plans: Pla
         <div className="mb-8 p-4 bg-green-50 border border-green-200 rounded-xl text-center">
           <p className="font-semibold text-green-800">You are a <span className="font-bold">{activeSub.plan.name}</span> member</p>
           {activeSub.expiresAt && (
-            <p className="text-sm text-green-600 mt-1">Renews on {new Date(activeSub.expiresAt).toLocaleDateString("en-BD")}</p>
+            <p className="text-sm text-green-600 mt-1">Renews on {new Date(activeSub.expiresAt).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka" })}</p>
           )}
         </div>
       )}

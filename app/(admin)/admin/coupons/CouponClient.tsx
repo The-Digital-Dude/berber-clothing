@@ -41,6 +41,7 @@ import {
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import AdminPagination from "@/components/admin/AdminPagination"
+import { dhakaDateKey } from "@/lib/dhaka"
 
 type Coupon = {
   id: string
@@ -83,7 +84,7 @@ export function CouponClient({
   const [minOrder, setMinOrder] = useState("")
   const [maxUses, setMaxUses] = useState("")
   const [expiresAt, setExpiresAt] = useState(
-    new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().slice(0, 10)
+    dhakaDateKey(new Date(Date.now() + 30 * 24 * 3600 * 1000))
   )
   const [submitting, setSubmitting] = useState(false)
   const [search, setSearch] = useState(currentSearch)
@@ -488,7 +489,7 @@ export function CouponClient({
                           )}
                         </div>
                         <p className="text-[10px] text-zinc-400 font-mono">
-                          {c.expiresAt ? `Exp: ${new Date(c.expiresAt).toLocaleDateString()}` : "Never expires"}
+                          {c.expiresAt ? `Exp: ${new Date(c.expiresAt).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka" })}` : "Never expires"}
                         </p>
                       </div>
                     </TableCell>

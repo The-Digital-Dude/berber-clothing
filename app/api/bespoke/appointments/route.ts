@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
 import { AppointmentPurpose, AppointmentStatus } from "@prisma/client"
 import { buildAppointmentWhatsAppMessage, buildWaLink, sendWhatsAppMessage } from "@/lib/whatsapp"
+import { parseDateInput, dhakaStartOfDay } from "@/lib/dhaka"
 
 const PURPOSE_LABELS: Record<AppointmentPurpose, string> = {
   INITIAL_CONSULTATION_AND_MEASUREMENT: "Initial Bespoke Fitting & Measurement",
@@ -96,9 +97,10 @@ export async function POST(req: Request) {
       )
     }
 
-    const dateObj = new Date(scheduledDate)
-    const startOfDay = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate(), 0, 0, 0)
-    const endOfDay = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate(), 23, 59, 59)
+    // The customer picks a Dhaka calendar day; slot capacity is counted per Dhaka day.
+    const dateObj = parseDateInput(scheduledDate)
+    const startOfDay = dhakaStartOfDay(dateObj)
+    const endOfDay = new Date(startOfDay.getTime() + 24 * 60 * 60 * 1000 - 1)
 
     // Check slot capacity
     const existingSlotCount = await prisma.bespokeAppointment.count({
@@ -141,12 +143,10 @@ export async function POST(req: Request) {
       },
     })
 
-    const formattedDate = dateObj.toLocaleDateString("en-US", {
-      weekday: "short",
+    const formattedDate = dateObj.toLocaleDateString("en-US", { timeZone: "Asia/Dhaka", weekday: "short",
       month: "short",
       day: "numeric",
-      year: "numeric",
-    })
+      year: "numeric", })
 
     const purposeLabel = PURPOSE_LABELS[validPurpose]
 

@@ -175,7 +175,7 @@ export default function ShippingLabelsClient({ labels: initialLabels, pendingOrd
                       </span>
                     </td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">
-                      {new Date(l.createdAt).toLocaleDateString("en-BD")}
+                      {new Date(l.createdAt).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka" })}
                     </td>
                   </tr>
                 ))}

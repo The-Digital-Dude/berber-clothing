@@ -405,7 +405,7 @@ export default function AccountPage() {
                             <div>
                               <p className="font-mono font-bold text-zinc-900 text-sm">{order.orderNumber}</p>
                               <p className="text-zinc-500 text-[11px] mt-0.5">
-                                Placed on {new Date(order.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                                Placed on {new Date(order.createdAt).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka", day: "numeric", month: "short", year: "numeric" })}
                               </p>
                             </div>
                           </div>
@@ -838,7 +838,7 @@ export default function AccountPage() {
                         <div>
                           <p className="font-bold text-zinc-900">{log.referee?.name || "Friend"}</p>
                           <p className="text-zinc-500 text-[11px]">
-                            {new Date(log.createdAt).toLocaleDateString("en-GB")}
+                            {new Date(log.createdAt).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka" })}
                           </p>
                         </div>
                         <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">

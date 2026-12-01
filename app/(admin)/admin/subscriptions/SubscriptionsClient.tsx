@@ -86,7 +86,7 @@ export default function SubscriptionsClient({ data }: { data: any[] }) {
                   </span>
                 </td>
                 <td className="px-4 py-3 text-muted-foreground">
-                  {sub.nextOrderAt ? new Date(sub.nextOrderAt).toLocaleDateString("en-BD") : "—"}
+                  {sub.nextOrderAt ? new Date(sub.nextOrderAt).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka" }) : "—"}
                 </td>
                 <td className="px-4 py-3 text-muted-foreground">{sub.orderCount ?? 0}</td>
                 <td className="px-4 py-3">

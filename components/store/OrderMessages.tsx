@@ -126,7 +126,7 @@ export default function OrderMessages({ orderId, isAdmin = false }: { orderId: s
                   </span>
                 )}
                 <span className="text-[10px] text-berber-text-muted/70">
-                  {new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                  {new Date(m.createdAt).toLocaleTimeString("en-US", { timeZone: "Asia/Dhaka", hour: "2-digit", minute: "2-digit" })}
                 </span>
               </div>
 

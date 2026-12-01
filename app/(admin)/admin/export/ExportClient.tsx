@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Download, FileText, Users, ShoppingBag } from "lucide-react"
 import { toast } from "sonner"
+import { dhakaDateKey } from "@/lib/dhaka"
 
 const EXPORT_TYPES = [
   { value: "orders", label: "Orders", icon: FileText, description: "Order number, status, customer, items, totals, shipping address" },
@@ -30,7 +31,7 @@ export default function ExportClient() {
       const url = URL.createObjectURL(blob)
       const a = document.createElement("a")
       a.href = url
-      a.download = `${type}-${new Date().toISOString().split("T")[0]}.csv`
+      a.download = `${type}-${dhakaDateKey()}.csv`
       a.click()
       URL.revokeObjectURL(url)
       toast.success("Downloaded!")

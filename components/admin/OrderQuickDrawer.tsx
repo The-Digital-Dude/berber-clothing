@@ -193,7 +193,7 @@ export default function OrderQuickDrawer({
             </div>
             {order && (
               <p className="text-xs text-zinc-400 mt-0.5">
-                Placed on {new Date(order.createdAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}
+                Placed on {new Date(order.createdAt).toLocaleString("en-US", { timeZone: "Asia/Dhaka", dateStyle: "medium", timeStyle: "short" })}
               </p>
             )}
           </div>

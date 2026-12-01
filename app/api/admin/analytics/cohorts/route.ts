@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
 import { requireAdmin } from "@/lib/auth"
+import { bucketOf, valueOfOrder } from "@/lib/metrics"
 
 export async function GET(req: NextRequest) {
   const session = await requireAdmin()
@@ -17,8 +18,11 @@ export async function GET(req: NextRequest) {
       email: true,
       createdAt: true,
       orders: {
-        where: { status: { not: "CANCELLED" } },
-        select: { total: true, createdAt: true },
+        select: {
+          id: true, createdAt: true, status: true, orderType: true, subtotal: true, discount: true, shippingCharge: true, total: true,
+          paymentMethod: true, paymentStatus: true, partialItemsConfirmed: true, partialCollectedAmount: true,
+          items: { select: { productId: true, quantity: true, deliveredQuantity: true, price: true, exchangeReplacesItemId: true, exchangeReturnStatus: true } },
+        },
         orderBy: { createdAt: "desc" },
       },
     },
@@ -27,10 +31,12 @@ export async function GET(req: NextRequest) {
 
   const rows = customers
     .map(c => {
-      const ltv = c.orders.reduce((s, o) => s + Number(o.total), 0)
-      const orderCount = c.orders.length
+      // Same definition as Reports/Customers: lifetime value = net sales of delivered orders
+      const noSources = new Map<string, { productId: string }>()
+      const ltv = c.orders.reduce((s, o) => s + valueOfOrder(o as any, noSources).netSales, 0)
+      const orderCount = c.orders.filter((o) => o.orderType !== "EXCHANGE" && bucketOf(o as any) === "SALE").length
       const avgOrderValue = orderCount ? ltv / orderCount : 0
-      const lastOrder = c.orders[0]?.createdAt
+      const lastOrder = c.orders.find((o) => o.status !== "CANCELLED")?.createdAt
       const daysSinceLastOrder = lastOrder
         ? Math.floor((Date.now() - +lastOrder) / 86400000)
         : null

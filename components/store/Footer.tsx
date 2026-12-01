@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Mail, Phone, MessageCircle, Share2, Music } from "lucide-react";
 import NewsletterForm from "./NewsletterForm";
+import { dhakaYear } from "@/lib/dhaka"
 
 type Branding = {
   storeName: string
@@ -108,7 +109,7 @@ export default function Footer({
         <div className="pt-8 border-t border-berber-border flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="text-center md:text-left space-y-1">
             <p className="text-xs text-berber-text-muted">
-              &copy; {new Date().getFullYear()} {storeName}. Made in Bangladesh 🇧🇩. All rights reserved.
+              &copy; {dhakaYear()} {storeName}. Made in Bangladesh 🇧🇩. All rights reserved.
             </p>
             <p className="text-xs text-berber-text-muted">
               Developed with ❤ by{" "}

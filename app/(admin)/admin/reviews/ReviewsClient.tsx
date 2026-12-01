@@ -352,11 +352,9 @@ export default function ReviewsClient({
                         </div>
                         <span className="text-[11px] text-zinc-400">•</span>
                         <span className="text-[11px] text-zinc-500">
-                          {new Date(r.createdAt).toLocaleDateString("en-GB", {
-                            day: "numeric",
+                          {new Date(r.createdAt).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka", day: "numeric",
                             month: "short",
-                            year: "numeric",
-                          })}
+                            year: "numeric", })}
                         </span>
                       </div>
                     </div>

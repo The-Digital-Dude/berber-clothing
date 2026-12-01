@@ -166,11 +166,9 @@ function TrackOrderContent() {
               <div className="text-left sm:text-right">
                 <span className="text-xs text-berber-text-muted block">Placed on</span>
                 <span className="text-xs font-semibold text-berber-black">
-                  {new Date(order.createdAt).toLocaleDateString("en-BD", {
-                    day: "numeric",
+                  {new Date(order.createdAt).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka", day: "numeric",
                     month: "long",
-                    year: "numeric",
-                  })}
+                    year: "numeric", })}
                 </span>
               </div>
             </div>
@@ -274,12 +272,10 @@ function TrackOrderContent() {
                         </span>
                         {(step.updated_at || step.created_at || step.time) && (
                           <span className="text-[10.5px] text-zinc-400 font-mono">
-                            {new Date(step.updated_at || step.created_at || step.time).toLocaleString("en-BD", {
-                              month: "short",
+                            {new Date(step.updated_at || step.created_at || step.time).toLocaleString("en-BD", { timeZone: "Asia/Dhaka", month: "short",
                               day: "numeric",
                               hour: "2-digit",
-                              minute: "2-digit",
-                            })}
+                              minute: "2-digit", })}
                           </span>
                         )}
                       </div>

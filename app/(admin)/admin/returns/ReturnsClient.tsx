@@ -269,11 +269,9 @@ export default function ReturnsClient({ data }: { data: ReturnReq[] }) {
                     </td>
 
                     <td className="px-4 py-3.5 text-zinc-600 text-[11px]">
-                      {new Date(r.createdAt).toLocaleDateString("en-GB", {
-                        day: "numeric",
+                      {new Date(r.createdAt).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka", day: "numeric",
                         month: "short",
-                        year: "numeric",
-                      })}
+                        year: "numeric", })}
                     </td>
 
                     <td className="px-4 py-3.5 text-right">

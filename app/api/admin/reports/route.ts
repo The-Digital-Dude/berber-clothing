@@ -1,202 +1,130 @@
 import { NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
-import { subDays } from "date-fns"
 import { requireAdmin } from "@/lib/adminAuth"
+import { getCourierCostFromPayouts } from "@/lib/steadfast"
+import { bucketOf, dailyNetSales, dhakaDateKey, loadOrders, rangeFor, saleLinesOf, summarize, valueOfOrder, type RangeKey } from "@/lib/metrics"
+
+export const dynamic = "force-dynamic"
+
+const RANGES: RangeKey[] = ["today", "7", "30", "90", "all"]
+const METHOD_LABEL: Record<string, string> = { BKASH: "bKash", NAGAD: "Nagad", COD: "COD", UDDOKTAPAY: "UddoktaPay", SSLCOMMERZ: "SSLCommerz" }
 
 export async function GET(req: Request) {
   const { error } = await requireAdmin()
   if (error) return error
   try {
     const { searchParams } = new URL(req.url)
-    const range = searchParams.get("range") || "30" // 7, 30, today, all
-    
-    let fromDate = new Date(0)
-    const now = new Date()
+    const requested = (searchParams.get("range") || "30") as RangeKey
+    const range: RangeKey = RANGES.includes(requested) ? requested : "30"
 
-    if (range === "today") {
-      fromDate = new Date(now.setHours(0, 0, 0, 0))
-    } else if (range === "7") {
-      fromDate = subDays(now, 7)
-    } else if (range === "30") {
-      fromDate = subDays(now, 30)
+    // Same window and same definitions as Dashboard, Analytics, Inventory,
+    // Customers, Orders and Delivery (see lib/metrics.ts).
+    const { from, to } = rangeFor(range)
+    const { orders, sources } = await loadOrders({ from, to })
+    const summary = summarize(orders, sources)
+
+    const [newCustomers, expenses, courier] = await Promise.all([
+      prisma.user.count({ where: { role: "CUSTOMER", createdAt: { gte: from, lt: to } } }),
+      prisma.expense.findMany({ where: { date: { gte: from, lt: to } }, select: { amount: true, category: true } }),
+      getCourierCostFromPayouts(from, to),
+    ])
+
+    // Payment methods and statuses cover the same placed orders (excluding exchange orders)
+    // so they always add up to the Order Volume card.
+    const placed = orders.filter((o) => o.orderType !== "EXCHANGE")
+    const methodCounts: Record<string, number> = {}
+    placed.forEach((o) => { methodCounts[o.paymentMethod] = (methodCounts[o.paymentMethod] || 0) + 1 })
+    const paymentData = Object.entries(methodCounts).map(([m, value]) => ({ name: METHOD_LABEL[m] || m, value }))
+    const statusData = Object.entries(summary.byStatus).map(([name, count]) => ({ name, count }))
+
+    // Daily net sales (by order date, Dhaka). Zero days included for bounded ranges.
+    const daily = dailyNetSales(orders, sources)
+    const revenueData: { date: string; revenue: number }[] = []
+    if (range === "all") {
+      Object.entries(daily).sort((a, b) => a[0].localeCompare(b[0])).forEach(([date, revenue]) => revenueData.push({ date, revenue: Math.round(revenue) }))
+    } else {
+      for (let t = from.getTime(); t < to.getTime(); t += 86_400_000) {
+        const key = dhakaDateKey(new Date(t))
+        revenueData.push({ date: key, revenue: Math.round(daily[key] || 0) })
+      }
     }
 
-    const where = {
-      createdAt: { gte: fromDate }
-    }
-
-    // Orders
-    const orders = await prisma.order.findMany({
-      where,
-      include: {
-        items: { include: { variant: { select: { costPrice: true } } } },
-      },
-    })
-
-    // Exchange orders: a like-for-like swap (same product, other size/color) is
-    // not a new sale. A different product, or an extra added item, IS a sale and
-    // counts for units/COGS. If the worn item was restocked, its cost comes
-    // back off COGS (it was costed on the original order).
-    const exchangeSourceIds = orders.flatMap((o) =>
-      o.orderType === "EXCHANGE" ? o.items.map((i) => i.exchangeReplacesItemId).filter((x): x is string => !!x) : []
-    )
-    const exchangeSources = exchangeSourceIds.length
-      ? await prisma.orderItem.findMany({
-          where: { id: { in: exchangeSourceIds } },
-          select: { id: true, productId: true, variant: { select: { costPrice: true } } },
-        })
-      : []
-    const sourceById = new Map(exchangeSources.map((x) => [x.id, x]))
-    const saleLines = (o: (typeof orders)[number]) =>
-      o.orderType !== "EXCHANGE"
-        ? o.items
-        : o.items.filter((i) => !i.exchangeReplacesItemId || sourceById.get(i.exchangeReplacesItemId)?.productId !== i.productId)
-    const restockedCostBack = (o: (typeof orders)[number]) =>
-      o.orderType !== "EXCHANGE"
-        ? 0
-        : o.items.reduce((sum, i) => {
-            const src = i.exchangeReplacesItemId ? sourceById.get(i.exchangeReplacesItemId) : null
-            if (!src || src.productId === i.productId || i.exchangeReturnStatus !== "RECEIVED_RESTOCKED") return sum
-            return sum + Number(i.quantity) * Number(src.variant?.costPrice || 0)
-          }, 0)
-
-    // Exchange orders only carry the extra money (price difference + delivery),
-    // so they count toward revenue but are not extra sales/orders.
-    const totalOrders = orders.filter((o) => o.orderType !== "EXCHANGE").length
-    // A settled partial delivery only counts what the customer actually received.
-    const unitsOf = (i: { quantity: number; deliveredQuantity: number | null }) => i.deliveredQuantity ?? i.quantity
-    const isSettledPartial = (o: (typeof orders)[number]) => o.status === "PARTIALLY_DELIVERED" && o.partialItemsConfirmed
-    const deliveredValue = (o: (typeof orders)[number]) => o.items.reduce((s, i) => s + Number(i.price) * unitsOf(i), 0)
-    const orderedValue = (o: (typeof orders)[number]) => o.items.reduce((s, i) => s + Number(i.price) * i.quantity, 0)
-    const totalRevenue = orders.reduce(
-      (sum, o) => sum + (isSettledPartial(o) && orderedValue(o) > 0 ? Number(o.total) * (deliveredValue(o) / orderedValue(o)) : Number(o.total)),
-      0
-    )
-    const averageOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0
-
-    // New Customers
-    const newCustomers = await prisma.user.count({
-      where: {
-        role: "CUSTOMER",
-        createdAt: { gte: fromDate },
-      },
-    })
-
-    // Payment Method Pie Chart
-    let bkash = 0, nagad = 0, cod = 0
-    orders.forEach((o) => {
-      if (o.paymentMethod === "BKASH") bkash++
-      if (o.paymentMethod === "NAGAD") nagad++
-      if (o.paymentMethod === "COD") cod++
-    })
-    const paymentData = [
-      { name: "bKash", value: bkash },
-      { name: "Nagad", value: nagad },
-      { name: "COD", value: cod },
-    ]
-
-    // Order Status Bar Chart
-    const statusCounts: Record<string, number> = {}
-    orders.forEach((o) => {
-      statusCounts[o.status] = (statusCounts[o.status] || 0) + 1
-    })
-    const statusData = Object.entries(statusCounts).map(([name, count]) => ({
-      name,
-      count,
-    }))
-
-    // Revenue Line Chart (Daily)
-    const dailyRevenueMap: Record<string, number> = {}
-    orders.forEach((o) => {
-      const dateStr = o.createdAt.toISOString().split("T")[0]
-      dailyRevenueMap[dateStr] = (dailyRevenueMap[dateStr] || 0) + Number(o.total)
-    })
-    const revenueData = Object.entries(dailyRevenueMap)
-      .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([date, revenue]) => ({ date, revenue }))
-
-    // Top 10 Products
+    // Top products: delivered units only
     const productStats: Record<string, { name: string; units: number; revenue: number }> = {}
-    orders.forEach((o) => {
-      saleLines(o).forEach((item) => {
-        if (!productStats[item.productId]) {
-          productStats[item.productId] = { name: item.productName, units: 0, revenue: 0 }
-        }
-        productStats[item.productId].units += unitsOf(item)
-        productStats[item.productId].revenue += Number(item.price) * unitsOf(item)
-      })
-    })
-
-    const topProducts = Object.values(productStats)
-      .sort((a, b) => b.revenue - a.revenue)
-      .slice(0, 10)
-
-    // Export Data (Raw orders data for CSV)
-    const exportData = orders.map(o => ({
-      OrderNumber: o.orderNumber,
-      Date: o.createdAt,
-      Status: o.status,
-      PaymentMethod: o.paymentMethod,
-      PaymentStatus: o.paymentStatus,
-      Total: Number(o.total),
-    }))
-
-    // ─── P&L ──────────────────────────────────────────────────────
-    // COGS matched to actual units sold (quantity * variant.costPrice),
-    // same methodology already used correctly on the Inventory page
-    // (app/(admin)/admin/inventory/page.tsx) -- this used to be the cost of
-    // Purchase Orders *received* in range, which has nothing to do with what
-    // was actually sold in that window (restocking heavily with zero sales
-    // showed huge "COGS"; selling from existing stock showed ৳0).
-    // Cancelled and returned orders are excluded -- neither is a real sale.
-    const pnlOrders = orders.filter((o) => o.status !== "CANCELLED" && o.status !== "RETURNED")
-    let netRevenue = 0
-    let totalCOGS = 0
-    for (const o of pnlOrders) {
-      let subtotal = Number(o.subtotal || 0)
-      let discount = Number(o.discount || 0)
-      if (isSettledPartial(o) && orderedValue(o) > 0) {
-        // Scale to the delivered share of the order (items, and the discount that applied to them)
-        const share = deliveredValue(o) / orderedValue(o)
-        subtotal *= share
-        discount *= share
+    const names = new Map(
+      (await prisma.orderItem.findMany({ where: { order: { createdAt: { gte: from, lt: to } } }, select: { productId: true, productName: true }, distinct: ["productId"] }))
+        .map((r) => [r.productId, r.productName])
+    )
+    for (const o of orders) {
+      for (const l of saleLinesOf(o, sources)) {
+        const row = (productStats[l.productId] ||= { name: names.get(l.productId) || l.productId, units: 0, revenue: 0 })
+        row.units += l.units
+        row.revenue += l.price * l.units
       }
-      netRevenue += Math.max(0, subtotal - discount)
-      for (const item of saleLines(o)) {
-        totalCOGS += unitsOf(item) * Number(item.variant?.costPrice || 0)
-      }
-      totalCOGS -= restockedCostBack(o)
     }
-    const grossProfit = netRevenue - totalCOGS
-    const margin = netRevenue > 0 ? (grossProfit / netRevenue) * 100 : 0
+    const topProducts = Object.values(productStats).sort((a, b) => b.revenue - a.revenue).slice(0, 10)
 
-    const expenses = await prisma.expense.findMany({
-      where: { date: { gte: fromDate } },
-      select: { amount: true, category: true },
+    const exportData = orders.map((o) => {
+      const v = valueOfOrder(o, sources)
+      return {
+        OrderNumber: o.orderNumber,
+        Date: o.createdAt,
+        Status: o.status,
+        PaymentMethod: o.paymentMethod,
+        PaymentStatus: o.paymentStatus,
+        Total: Number(o.total),
+        Bucket: bucketOf(o),
+        NetSales: Math.round(v.netSales),
+      }
     })
+
+    // P&L (all on the Sales definition)
     const totalExpenses = expenses.reduce((sum, e) => sum + Number(e.amount), 0)
-    const netProfit = grossProfit - totalExpenses
-
     const expensesByCategory: Record<string, number> = {}
-    expenses.forEach((e) => {
-      expensesByCategory[e.category] = (expensesByCategory[e.category] || 0) + Number(e.amount)
-    })
+    expenses.forEach((e) => { expensesByCategory[e.category] = (expensesByCategory[e.category] || 0) + Number(e.amount) })
+    const courierCost = courier?.cost ?? null
+    const netProfit = summary.grossProfit - (courierCost ?? 0) - totalExpenses
 
     return NextResponse.json({
+      range,
+      window: { from, to },
       summary: {
-        totalOrders,
-        totalRevenue,
-        averageOrderValue,
+        totalOrders: summary.placed,
+        deliveredOrders: summary.deliveredOrders,
+        totalRevenue: Math.round(summary.netSales), // Net Sales (delivered)
+        averageOrderValue: summary.aov,
         newCustomers,
+        pipelineCount: summary.pipelineCount,
+        pipelineValue: Math.round(summary.pipelineValue),
+        reviewCount: summary.reviewCount,
+        reviewValue: Math.round(summary.reviewValue),
+        cancelledCount: summary.cancelledCount,
+        returnedCount: summary.returnedCount,
       },
       pnl: {
-        revenue: netRevenue,
-        cogs: totalCOGS,
-        grossProfit,
-        margin,
-        expenses: totalExpenses,
-        netProfit,
+        revenue: Math.round(summary.netSales),
+        cogs: Math.round(summary.cogs),
+        grossProfit: Math.round(summary.grossProfit),
+        margin: summary.margin,
+        courierCost: courierCost == null ? null : Math.round(courierCost),
+        courierPayouts: courier?.payouts ?? 0,
+        expenses: Math.round(totalExpenses),
+        netProfit: Math.round(netProfit),
         expensesByCategory: Object.entries(expensesByCategory).map(([name, value]) => ({ name, value })),
+      },
+      reconciliation: {
+        placed: summary.placed,
+        delivered: summary.deliveredOrders,
+        pipeline: summary.pipelineCount,
+        needsReview: summary.reviewCount,
+        cancelled: summary.cancelledCount,
+        returned: summary.returnedCount,
+        itemValue: Math.round(summary.grossSales),
+        discount: Math.round(summary.discount),
+        netSales: Math.round(summary.netSales),
+        cogs: Math.round(summary.cogs),
+        pipelineValue: Math.round(summary.pipelineValue),
+        reviewValue: Math.round(summary.reviewValue),
       },
       paymentData,
       statusData,

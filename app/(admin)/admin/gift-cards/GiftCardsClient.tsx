@@ -292,11 +292,9 @@ export default function GiftCardsClient({ data }: { data: GiftCard[] }) {
 
                       <td className="px-4 py-3.5 text-zinc-600 text-[11px]">
                         {c.expiresAt
-                          ? new Date(c.expiresAt).toLocaleDateString("en-GB", {
-                              day: "numeric",
+                          ? new Date(c.expiresAt).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka", day: "numeric",
                               month: "short",
-                              year: "numeric",
-                            })
+                              year: "numeric", })
                           : "Never expires"}
                       </td>
 

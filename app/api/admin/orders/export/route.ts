@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
+import { bucketOf, valueOfOrder } from "@/lib/metrics"
 import { requireAdmin } from "@/lib/auth"
+import { parseDateInput } from "@/lib/dhaka"
+import { dhakaDateKey } from "@/lib/dhaka"
 
 export async function GET(req: NextRequest) {
   const session = await requireAdmin()
@@ -14,14 +17,14 @@ export async function GET(req: NextRequest) {
   if (status) where.status = status
   if (from || to) {
     where.createdAt = {}
-    if (from) where.createdAt.gte = new Date(from)
-    if (to) { const d = new Date(to); d.setHours(23, 59, 59, 999); where.createdAt.lte = d }
+    if (from) where.createdAt.gte = parseDateInput(from)
+    if (to) where.createdAt.lte = parseDateInput(to, { endOfDay: true })
   }
 
   const orders = await prisma.order.findMany({
     where,
     include: {
-      items: { select: { productName: true, size: true, color: true, quantity: true, price: true } },
+      items: { select: { productId: true, productName: true, size: true, color: true, quantity: true, deliveredQuantity: true, price: true, exchangeReplacesItemId: true, exchangeReturnStatus: true } },
       user: { select: { name: true, email: true } },
     },
     orderBy: { createdAt: "desc" },
@@ -29,7 +32,7 @@ export async function GET(req: NextRequest) {
   })
 
   const rows: string[] = [
-    "orderNumber,date,customerName,customerEmail,phone,address,area,district,division,items,subtotal,shipping,discount,total,paymentMethod,paymentStatus,status,deliveryDate,note",
+    "orderNumber,date,customerName,customerEmail,phone,address,area,district,division,items,subtotal,shipping,discount,total,paymentMethod,paymentStatus,status,deliveryDate,note,countsAs,netSales",
   ]
 
   for (const o of orders) {
@@ -38,7 +41,7 @@ export async function GET(req: NextRequest) {
       .join(" | ")
     rows.push([
       csv(o.orderNumber),
-      csv(new Date(o.createdAt).toLocaleDateString("en-BD")),
+      csv(new Date(o.createdAt).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka" })),
       csv(o.user?.name || o.shippingName),
       csv(o.user?.email || o.guestEmail || ""),
       csv(o.shippingPhone),
@@ -54,15 +57,17 @@ export async function GET(req: NextRequest) {
       csv(o.paymentMethod),
       csv(o.paymentStatus),
       csv(o.status),
-      csv(o.deliveryDate ? new Date(o.deliveryDate).toLocaleDateString("en-BD") : ""),
+      csv(o.deliveryDate ? new Date(o.deliveryDate).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka" }) : ""),
       csv(o.note || ""),
+      csv(bucketOf(o as any)),
+      csv(String(Math.round(valueOfOrder(o as any, new Map()).netSales))),
     ].join(","))
   }
 
   return new NextResponse(rows.join("\n"), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="orders-${new Date().toISOString().split("T")[0]}.csv"`,
+      "Content-Disposition": `attachment; filename="orders-${dhakaDateKey()}.csv"`,
     },
   })
 }

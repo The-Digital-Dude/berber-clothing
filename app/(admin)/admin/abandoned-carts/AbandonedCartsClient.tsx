@@ -297,13 +297,11 @@ export default function AbandonedCartsClient({
                       </td>
 
                       <td className="px-4 py-3.5 text-zinc-600 text-[11px]">
-                        {new Date(cart.createdAt).toLocaleDateString("en-GB", {
-                          day: "numeric",
+                        {new Date(cart.createdAt).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka", day: "numeric",
                           month: "short",
                           year: "numeric",
                           hour: "2-digit",
-                          minute: "2-digit",
-                        })}
+                          minute: "2-digit", })}
                       </td>
 
                       <td className="px-4 py-3.5 text-right">

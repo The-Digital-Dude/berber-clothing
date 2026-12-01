@@ -363,7 +363,7 @@ export default function PayoutsClient({
                       </div>
                     ) : (
                       <span className="text-[10px] text-zinc-400 font-mono">
-                        {p.processedAt ? new Date(p.processedAt).toLocaleDateString("en-GB") : "-"}
+                        {p.processedAt ? new Date(p.processedAt).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka" }) : "-"}
                       </span>
                     )}
                   </TableCell>

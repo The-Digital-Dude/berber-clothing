@@ -118,7 +118,7 @@ export default function BookingsClient({ bookings: initialBookings, services: in
               {bookings.length === 0 && <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground py-8">No bookings yet.</TableCell></TableRow>}
               {bookings.map(b => (
                 <TableRow key={b.id}>
-                  <TableCell className="text-sm font-medium">{new Date(b.bookingDate).toLocaleString("en-BD", { dateStyle: "medium", timeStyle: "short" })}</TableCell>
+                  <TableCell className="text-sm font-medium">{new Date(b.bookingDate).toLocaleString("en-BD", { timeZone: "Asia/Dhaka", dateStyle: "medium", timeStyle: "short" })}</TableCell>
                   <TableCell className="text-sm">{b.service.name}<br /><span className="text-xs text-muted-foreground">{b.service.durationMins}min · ৳{Number(b.service.price).toLocaleString()}</span></TableCell>
                   <TableCell className="text-sm">{b.guestName || "—"}<br /><span className="text-xs text-muted-foreground">{b.guestEmail || ""}</span></TableCell>
                   <TableCell><span className={`text-xs font-medium px-2 py-0.5 rounded-full ${STATUS_COLORS[b.status] || ""}`}>{b.status}</span></TableCell>

@@ -277,11 +277,9 @@ export function AutoDiscountClient({ data }: { data: AutoDiscount[] }) {
 
                     <td className="px-4 py-3.5 text-zinc-600 text-[11px]">
                       {d.endsAt
-                        ? new Date(d.endsAt).toLocaleDateString("en-GB", {
-                            day: "numeric",
+                        ? new Date(d.endsAt).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka", day: "numeric",
                             month: "short",
-                            year: "numeric",
-                          })
+                            year: "numeric", })
                         : "No expiration"}
                     </td>
 

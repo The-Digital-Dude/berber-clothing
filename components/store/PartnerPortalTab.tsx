@@ -533,7 +533,7 @@ export default function PartnerPortalTab() {
                         ৳{Number(ord.resellerProfit || 0).toLocaleString()}
                       </td>
                       <td className="p-3 text-right text-zinc-400 font-mono text-[11px]">
-                        {new Date(ord.createdAt).toLocaleDateString("en-GB")}
+                        {new Date(ord.createdAt).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka" })}
                       </td>
                     </tr>
                   ))
@@ -601,7 +601,7 @@ export default function PartnerPortalTab() {
                       </td>
                       <td className="p-3 font-mono text-zinc-500 text-[11px]">{p.transactionId || "-"}</td>
                       <td className="p-3 text-right text-zinc-400 font-mono text-[11px]">
-                        {new Date(p.createdAt).toLocaleDateString("en-GB")}
+                        {new Date(p.createdAt).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka" })}
                       </td>
                     </tr>
                   ))

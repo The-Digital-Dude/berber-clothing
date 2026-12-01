@@ -51,15 +51,11 @@ export function PackingSlipContent({
   // Format SF-ID with spaces like the official Steadfast label (e.g. 3 0 2 0 8 8 1 9 0)
   const spacedSfId = String(sfId).split("").join(" ")
 
-  const printedAt = new Date().toLocaleDateString("en-GB", {
-    day: "2-digit",
+  const printedAt = new Date().toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka", day: "2-digit",
     month: "2-digit",
-    year: "2-digit",
-  }) + " " + new Date().toLocaleTimeString("en-GB", {
-    hour: "2-digit",
+    year: "2-digit", }) + " " + new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Dhaka", hour: "2-digit",
     minute: "2-digit",
-    hour12: true,
-  })
+    hour12: true, })
 
   const locationParts = [order.shippingArea, order.shippingDistrict].filter(Boolean).join(", ")
 

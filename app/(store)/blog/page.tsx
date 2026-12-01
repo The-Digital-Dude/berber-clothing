@@ -100,7 +100,7 @@ export default async function BlogPage() {
                   {post.excerpt && <p className="text-sm text-berber-text-muted line-clamp-2">{post.excerpt}</p>}
                   <div className="flex items-center justify-between mt-4 text-xs text-berber-text-muted">
                     <span>{post.authorName}</span>
-                    <span>{post.publishedAt ? new Date(post.publishedAt).toLocaleDateString("en-BD", { year: "numeric", month: "short", day: "numeric" }) : ""}</span>
+                    <span>{post.publishedAt ? new Date(post.publishedAt).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka", year: "numeric", month: "short", day: "numeric" }) : ""}</span>
                   </div>
                 </div>
               </article>

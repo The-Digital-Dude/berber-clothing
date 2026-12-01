@@ -66,23 +66,25 @@ export function ReportsClient() {
   const handleExportCSV = () => {
     if (!data?.exportData) return
 
-    const headers = ["OrderNumber", "Date", "Status", "PaymentMethod", "PaymentStatus", "Total"]
+    const headers = ["OrderNumber", "Date", "Status", "Counts As", "PaymentMethod", "PaymentStatus", "Order Total", "Net Sales"]
     const csvContent = [
       headers.join(","),
       ...data.exportData.map((row: any) => [
         row.OrderNumber,
         new Date(row.Date).toISOString(),
         row.Status,
+        row.Bucket,
         row.PaymentMethod,
         row.PaymentStatus,
         row.Total,
+        row.NetSales,
       ].join(",")),
     ].join("\n")
 
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" })
     const link = document.createElement("a")
     link.href = URL.createObjectURL(blob)
-    link.setAttribute("download", `orders_export_${range}d.csv`)
+    link.setAttribute("download", `orders_export_${range}.csv`)
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
@@ -120,6 +122,7 @@ export function ReportsClient() {
             <option value="today">Today</option>
             <option value="7">Last 7 Days</option>
             <option value="30">Last 30 Days</option>
+            <option value="90">Last 90 Days</option>
             <option value="all">All Time</option>
           </select>
         </div>
@@ -137,9 +140,9 @@ export function ReportsClient() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-4 sm:p-5 rounded-2xl border border-zinc-200/90 bg-white shadow-2xs flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-zinc-700 uppercase tracking-wider">Gross Sales</p>
+            <p className="text-xs font-semibold text-zinc-700 uppercase tracking-wider">Net Sales (Delivered)</p>
             <h3 className="text-2xl font-bold text-zinc-900 mt-1">৳{data.summary.totalRevenue.toLocaleString()}</h3>
-            <span className="text-xs text-zinc-600 font-medium mt-1 block">In selected period</span>
+            <span className="text-xs text-zinc-600 font-medium mt-1 block">{data.summary.deliveredOrders} delivered orders · items minus discount</span>
           </div>
           <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
             <DollarSign className="w-5 h-5" />
@@ -150,7 +153,7 @@ export function ReportsClient() {
           <div>
             <p className="text-xs font-semibold text-zinc-700 uppercase tracking-wider">Order Volume</p>
             <h3 className="text-2xl font-bold text-zinc-900 mt-1">{data.summary.totalOrders}</h3>
-            <span className="text-xs text-zinc-600 font-medium mt-1 block">Total placed orders</span>
+            <span className="text-xs text-zinc-600 font-medium mt-1 block">Orders placed in the period</span>
           </div>
           <div className="w-10 h-10 rounded-xl bg-zinc-100 text-zinc-700 flex items-center justify-center">
             <ShoppingBag className="w-5 h-5" />
@@ -159,9 +162,9 @@ export function ReportsClient() {
 
         <div className="p-4 sm:p-5 rounded-2xl border border-zinc-200/90 bg-white shadow-2xs flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-zinc-700 uppercase tracking-wider">Avg Order Value (AOV)</p>
+            <p className="text-xs font-semibold text-zinc-700 uppercase tracking-wider">Avg Order Value (Delivered)</p>
             <h3 className="text-2xl font-bold text-zinc-900 mt-1">৳{Math.round(data.summary.averageOrderValue).toLocaleString()}</h3>
-            <span className="text-xs text-zinc-600 font-medium mt-1 block">Basket size index</span>
+            <span className="text-xs text-zinc-600 font-medium mt-1 block">Net sales ÷ delivered orders</span>
           </div>
           <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
             <TrendingUp className="w-5 h-5" />
@@ -180,6 +183,25 @@ export function ReportsClient() {
         </div>
       </div>
 
+      {/* Not-yet-sales: kept separate so Net Sales only ever means delivered */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="p-4 rounded-2xl border border-blue-200/70 bg-blue-50/40">
+          <p className="text-xs font-semibold text-blue-900 uppercase tracking-wider">In Pipeline</p>
+          <h3 className="text-xl font-bold text-blue-950 mt-1">৳{data.summary.pipelineValue.toLocaleString()}</h3>
+          <span className="text-xs text-blue-900/70 font-medium">{data.summary.pipelineCount} orders placed, not delivered yet. Not counted as sales.</span>
+        </div>
+        <div className="p-4 rounded-2xl border border-orange-200/70 bg-orange-50/40">
+          <p className="text-xs font-semibold text-orange-900 uppercase tracking-wider">Needs Review (Partial Delivery)</p>
+          <h3 className="text-xl font-bold text-orange-950 mt-1">৳{data.summary.reviewValue.toLocaleString()}</h3>
+          <span className="text-xs text-orange-900/70 font-medium">{data.summary.reviewCount} partially delivered orders not settled yet</span>
+        </div>
+        <div className="p-4 rounded-2xl border border-rose-200/70 bg-rose-50/40">
+          <p className="text-xs font-semibold text-rose-900 uppercase tracking-wider">Cancelled / Returned</p>
+          <h3 className="text-xl font-bold text-rose-950 mt-1">{data.summary.cancelledCount + data.summary.returnedCount} orders</h3>
+          <span className="text-xs text-rose-900/70 font-medium">{data.summary.cancelledCount} cancelled · {data.summary.returnedCount} returned. Never counted as sales.</span>
+        </div>
+      </div>
+
       {/* P&L Statement Card */}
       <div className="p-6 rounded-2xl border border-zinc-200/90 bg-white shadow-2xs space-y-5">
         <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
@@ -187,14 +209,14 @@ export function ReportsClient() {
             <Receipt className="w-4 h-4 text-zinc-900" />
             <h3 className="text-sm font-bold text-zinc-900">Profit &amp; Loss Overview (P&amp;L)</h3>
           </div>
-          <span className="text-xs text-zinc-600 font-medium">Net Revenue minus real COGS minus logged expenses</span>
+          <span className="text-xs text-zinc-600 font-medium">Net Sales minus COGS, Steadfast fees and logged expenses</span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
           <div className="p-4 rounded-xl bg-zinc-50 border border-zinc-200/70">
-            <p className="text-xs font-semibold text-zinc-600">Net Revenue</p>
+            <p className="text-xs font-semibold text-zinc-600">Net Sales</p>
             <p className="text-xl font-bold text-zinc-900 mt-1">৳{data.pnl.revenue.toLocaleString()}</p>
-            <p className="text-[11px] text-zinc-500 mt-0.5">Subtotal minus discounts; excludes cancelled/returned</p>
+            <p className="text-[11px] text-zinc-500 mt-0.5">Delivered orders: items minus discount, no shipping</p>
           </div>
           <div className="p-4 rounded-xl bg-zinc-50 border border-zinc-200/70">
             <p className="text-xs font-semibold text-zinc-600">Cost of Goods (COGS)</p>
@@ -207,6 +229,15 @@ export function ReportsClient() {
               ৳{data.pnl.grossProfit.toLocaleString()}
             </p>
             <p className="text-[11px] text-zinc-500 mt-0.5">{data.pnl.margin.toFixed(1)}% margin</p>
+          </div>
+          <div className="p-4 rounded-xl bg-zinc-50 border border-zinc-200/70">
+            <p className="text-xs font-semibold text-zinc-600">Courier Fees (Steadfast)</p>
+            <p className="text-xl font-bold text-rose-700 mt-1">
+              {data.pnl.courierCost == null ? "n/a" : `-৳${data.pnl.courierCost.toLocaleString()}`}
+            </p>
+            <p className="text-[11px] text-zinc-500 mt-0.5">
+              {data.pnl.courierCost == null ? "Could not reach Steadfast" : `Kept from ${data.pnl.courierPayouts} payout(s) in period`}
+            </p>
           </div>
           <div className="p-4 rounded-xl bg-zinc-50 border border-zinc-200/70">
             <p className="text-xs font-semibold text-zinc-600">Operating Expenses</p>
@@ -228,6 +259,36 @@ export function ReportsClient() {
               ৳{data.pnl.netProfit.toLocaleString()}
             </p>
           </div>
+        </div>
+
+        <div className="pt-2 border-t border-zinc-100">
+          <p className="text-xs font-bold text-zinc-700 uppercase tracking-wider mb-2.5">How these numbers add up</p>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+            <table className="w-full">
+              <tbody className="divide-y divide-zinc-100">
+                <tr><td className="py-1.5 text-zinc-600">Orders placed</td><td className="py-1.5 text-right font-bold">{data.reconciliation.placed}</td></tr>
+                <tr><td className="py-1.5 pl-3 text-zinc-500">Delivered (counted as sales)</td><td className="py-1.5 text-right">{data.reconciliation.delivered}</td></tr>
+                <tr><td className="py-1.5 pl-3 text-zinc-500">In pipeline</td><td className="py-1.5 text-right">{data.reconciliation.pipeline}</td></tr>
+                <tr><td className="py-1.5 pl-3 text-zinc-500">Needs review (partial)</td><td className="py-1.5 text-right">{data.reconciliation.needsReview}</td></tr>
+                <tr><td className="py-1.5 pl-3 text-zinc-500">Cancelled</td><td className="py-1.5 text-right">{data.reconciliation.cancelled}</td></tr>
+                <tr><td className="py-1.5 pl-3 text-zinc-500">Returned</td><td className="py-1.5 text-right">{data.reconciliation.returned}</td></tr>
+              </tbody>
+            </table>
+            <table className="w-full">
+              <tbody className="divide-y divide-zinc-100">
+                <tr><td className="py-1.5 text-zinc-600">Item value of delivered orders</td><td className="py-1.5 text-right">৳{data.reconciliation.itemValue.toLocaleString()}</td></tr>
+                <tr><td className="py-1.5 text-zinc-600">− Discounts</td><td className="py-1.5 text-right">৳{data.reconciliation.discount.toLocaleString()}</td></tr>
+                <tr><td className="py-1.5 font-bold text-zinc-800">= Net Sales</td><td className="py-1.5 text-right font-bold">৳{data.reconciliation.netSales.toLocaleString()}</td></tr>
+                <tr><td className="py-1.5 text-zinc-600">− COGS</td><td className="py-1.5 text-right">৳{data.reconciliation.cogs.toLocaleString()}</td></tr>
+                <tr><td className="py-1.5 text-zinc-600">− Courier fees</td><td className="py-1.5 text-right">{data.pnl.courierCost == null ? "n/a" : `৳${data.pnl.courierCost.toLocaleString()}`}</td></tr>
+                <tr><td className="py-1.5 text-zinc-600">− Expenses</td><td className="py-1.5 text-right">৳{data.pnl.expenses.toLocaleString()}</td></tr>
+                <tr><td className="py-1.5 font-bold text-zinc-800">= Net Profit</td><td className="py-1.5 text-right font-bold">৳{data.pnl.netProfit.toLocaleString()}</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p className="text-[11px] text-zinc-500 mt-2">
+            Same window and definitions as the Dashboard, Analytics, Inventory, Customers, Orders and Delivery pages: calendar days in Dhaka time, and a sale belongs to the day the order was placed.
+          </p>
         </div>
 
         {data.pnl.expensesByCategory.length > 0 && (

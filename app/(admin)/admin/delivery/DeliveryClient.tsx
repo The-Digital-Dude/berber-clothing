@@ -4,12 +4,12 @@ import { useState, useEffect } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { format } from "date-fns"
-import { 
-  Truck, 
-  Send, 
-  CheckCircle2, 
-  AlertTriangle, 
-  RefreshCw, 
+import {
+  Truck,
+  Send,
+  CheckCircle2,
+  AlertTriangle,
+  RefreshCw,
   ExternalLink,
   Search,
   Package,
@@ -53,9 +53,11 @@ type TimelineOrderInfo = {
 export function DeliveryClient({
   data,
   stats,
+  mismatches,
 }: {
   data: Delivery[]
-  stats: { totalSent: number; inTransit: number; delivered: number; failed: number }
+  stats: { totalSent: number; inTransit: number; pending: number; delivered: number; partial: number; failed: number; allTime: number }
+  mismatches: { orderDeliveredCourierNot: number; courierDeliveredOrderNot: number; shippedWithoutCourier: number }
 }) {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -299,6 +301,9 @@ export function DeliveryClient({
       case "PICKED_UP":
       case "IN_REVIEW":
         return "bg-blue-50 text-blue-700 border-blue-200/60"
+      case "PARTIAL_DELIVERED":
+      case "PARTIAL_DELIVERED_PENDING":
+        return "bg-orange-50 text-orange-700 border-orange-200/60"
       case "FAILED":
       case "RETURNED":
       case "CANCELLED":
@@ -376,15 +381,26 @@ export function DeliveryClient({
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
         <div className="p-4 sm:p-5 rounded-2xl border border-zinc-200/90 bg-white shadow-2xs flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-zinc-700 uppercase tracking-wider">Dispatched (Month)</p>
+            <p className="text-xs font-semibold text-zinc-700 uppercase tracking-wider">Dispatched (30 days)</p>
             <h3 className="text-2xl font-bold text-zinc-900 mt-1">{stats.totalSent}</h3>
-            <span className="text-xs text-zinc-600 font-medium mt-1 block">Total shipments booked</span>
+            <span className="text-xs text-zinc-600 font-medium mt-1 block">Orders placed in last 30 days · {stats.allTime} all time</span>
           </div>
           <div className="w-10 h-10 rounded-xl bg-zinc-100 text-zinc-700 flex items-center justify-center">
             <Send className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="p-4 sm:p-5 rounded-2xl border border-zinc-200/90 bg-white shadow-2xs flex items-center justify-between">
+          <div>
+            <p className="text-xs font-semibold text-amber-700 uppercase tracking-wider">Pending / Hold</p>
+            <h3 className="text-2xl font-bold text-amber-900 mt-1">{stats.pending}</h3>
+            <span className="text-xs text-amber-700/80 font-medium mt-1 block">Booked, not picked up yet</span>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+            <Clock className="w-5 h-5" />
           </div>
         </div>
 
@@ -412,15 +428,35 @@ export function DeliveryClient({
 
         <div className="p-4 sm:p-5 rounded-2xl border border-zinc-200/90 bg-white shadow-2xs flex items-center justify-between">
           <div>
+            <p className="text-xs font-semibold text-orange-700 uppercase tracking-wider">Partial Delivery</p>
+            <h3 className="text-2xl font-bold text-orange-900 mt-1">{stats.partial}</h3>
+            <span className="text-xs text-orange-700/80 font-medium mt-1 block">Part handed over, rest returning</span>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center">
+            <AlertTriangle className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="p-4 sm:p-5 rounded-2xl border border-zinc-200/90 bg-white shadow-2xs flex items-center justify-between">
+          <div>
             <p className="text-xs font-semibold text-rose-700 uppercase tracking-wider">Failed / Returned</p>
             <h3 className="text-2xl font-bold text-rose-900 mt-1">{stats.failed}</h3>
-            <span className="text-xs text-rose-700/80 font-medium mt-1 block">Customer canceled or returned</span>
+            <span className="text-xs text-rose-700/80 font-medium mt-1 block">Cancelled or returned parcels</span>
           </div>
           <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
             <AlertTriangle className="w-5 h-5" />
           </div>
         </div>
       </div>
+
+      {(mismatches.orderDeliveredCourierNot > 0 || mismatches.courierDeliveredOrderNot > 0 || mismatches.shippedWithoutCourier > 0) && (
+        <div className="p-3.5 rounded-2xl border border-amber-200 bg-amber-50/70 text-xs text-amber-900 space-y-0.5">
+          <p className="font-bold">Orders and courier records disagree</p>
+          {mismatches.orderDeliveredCourierNot > 0 && <p>{mismatches.orderDeliveredCourierNot} order(s) are marked Delivered but the courier status is not Delivered.</p>}
+          {mismatches.courierDeliveredOrderNot > 0 && <p>{mismatches.courierDeliveredOrderNot} courier record(s) say Delivered but the order is not marked Delivered.</p>}
+          {mismatches.shippedWithoutCourier > 0 && <p>{mismatches.shippedWithoutCourier} shipped/delivered order(s) have no courier record at all.</p>}
+        </div>
+      )}
 
       {/* Filter and Search Bar */}
       <div className="p-4 rounded-2xl border border-zinc-200/90 bg-white shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-3">
@@ -862,12 +898,10 @@ export function DeliveryClient({
                       </span>
                       {(step.updated_at || step.created_at || step.time) && (
                         <span className="text-[10.5px] text-zinc-400 font-mono" suppressHydrationWarning>
-                          {new Date(step.updated_at || step.created_at || step.time).toLocaleString("en-BD", {
-                            month: "short",
+                          {new Date(step.updated_at || step.created_at || step.time).toLocaleString("en-BD", { timeZone: "Asia/Dhaka", month: "short",
                             day: "numeric",
                             hour: "2-digit",
-                            minute: "2-digit",
-                          })}
+                            minute: "2-digit", })}
                         </span>
                       )}
                     </div>

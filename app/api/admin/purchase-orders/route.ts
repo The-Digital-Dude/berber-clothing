@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
 import { requireAdmin } from "@/lib/adminAuth"
+import { dhakaYear } from "@/lib/dhaka"
 
 export async function GET() {
   const { error } = await requireAdmin()
@@ -30,7 +31,7 @@ export async function POST(req: Request) {
     const totalCost = items.reduce((sum: number, item: any) => sum + Number(item.costPrice) * Number(item.quantity), 0)
 
     const poCount = await prisma.purchaseOrder.count()
-    const poNumber = `PO-${new Date().getFullYear()}-${String(poCount + 1).padStart(4, "0")}`
+    const poNumber = `PO-${dhakaYear()}-${String(poCount + 1).padStart(4, "0")}`
 
     const purchaseOrder = await prisma.purchaseOrder.create({
       data: {

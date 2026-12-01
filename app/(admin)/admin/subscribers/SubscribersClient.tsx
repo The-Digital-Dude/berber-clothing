@@ -15,6 +15,7 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
+import { dhakaDateKey } from "@/lib/dhaka"
 
 export default function SubscribersClient({ data }: { data: any[] }) {
   const [subscribers, setSubscribers] = useState(data)
@@ -79,7 +80,7 @@ export default function SubscribersClient({ data }: { data: any[] }) {
     const csv = rows.map((r) => r.map((v) => `"${v}"`).join(",")).join("\n")
     const a = document.createElement("a")
     a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }))
-    a.download = `subscribers_export_${new Date().toISOString().slice(0, 10)}.csv`
+    a.download = `subscribers_export_${dhakaDateKey()}.csv`
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)
@@ -218,11 +219,9 @@ export default function SubscribersClient({ data }: { data: any[] }) {
 
                     <td className="px-4 py-3.5 text-zinc-600 text-[11px]">
                       {s.createdAt
-                        ? new Date(s.createdAt).toLocaleDateString("en-GB", {
-                            day: "numeric",
+                        ? new Date(s.createdAt).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka", day: "numeric",
                             month: "short",
-                            year: "numeric",
-                          })
+                            year: "numeric", })
                         : "—"}
                     </td>
 

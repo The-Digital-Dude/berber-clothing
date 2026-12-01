@@ -213,12 +213,10 @@ export default function BespokeAppointmentsAdminClient({
               </thead>
               <tbody className="divide-y divide-gray-100 dark:divide-neutral-800">
                 {filtered.map((item) => {
-                  const dateFormatted = new Date(item.scheduledDate).toLocaleDateString("en-US", {
-                    weekday: "short",
+                  const dateFormatted = new Date(item.scheduledDate).toLocaleDateString("en-US", { timeZone: "Asia/Dhaka", weekday: "short",
                     month: "short",
                     day: "numeric",
-                    year: "numeric",
-                  })
+                    year: "numeric", })
                   const statusMeta = STATUS_BADGES[item.status] || STATUS_BADGES.CONFIRMED
 
                   const waReminder = `Hi ${item.customerName}, this is Berber Bespoke Atelier reminding you of your fitting session on ${dateFormatted} at ${item.timeSlot}. Address: House 12, Road 11, Banani. See you soon!`

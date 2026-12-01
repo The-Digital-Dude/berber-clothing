@@ -98,7 +98,7 @@ export default async function CustomerBespokeOrdersListPage() {
                         {o.garmentType.replace(/_/g, " ")} • {specs.fabric?.name || "Bespoke Wool"}
                       </p>
                       <p className="text-[11px] text-berber-text-muted">
-                        Commissioned on {new Date(o.createdAt).toLocaleDateString()} • Value: ৳{o.totalPrice.toLocaleString()}
+                        Commissioned on {new Date(o.createdAt).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka" })} • Value: ৳{o.totalPrice.toLocaleString()}
                       </p>
                     </div>
 

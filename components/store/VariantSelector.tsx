@@ -11,6 +11,7 @@ import SizeQuiz from "@/components/store/SizeQuiz"
 import { Columns2, Truck, Clock, Layers, Sparkles, Check, ChevronRight } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { dhakaHour } from "@/lib/dhaka"
 
 export type PackageTier = "1-piece" | "2-piece" | "3-piece"
 
@@ -167,7 +168,7 @@ export default function VariantSelector({
   // Delivery estimate: order before 3pm → ships today, else tomorrow
   const now = new Date()
   const cutoffHour = 15
-  const shipsToday = now.getHours() < cutoffHour
+  const shipsToday = dhakaHour(now) < cutoffHour
   const dispatchDay = shipsToday ? "today" : "tomorrow"
   const arrivalDays = "3–5 business days"
 

@@ -80,7 +80,7 @@ export default function PurchaseOrderDetailsClient({ initialPO }: { initialPO: a
               </span>
             </div>
             <p className="text-xs text-zinc-400 mt-1">
-              Vendor: <strong className="text-zinc-800">{po.supplier.name}</strong> · Created {new Date(po.createdAt).toLocaleDateString()}
+              Vendor: <strong className="text-zinc-800">{po.supplier.name}</strong> · Created {new Date(po.createdAt).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka" })}
             </p>
           </div>
         </div>

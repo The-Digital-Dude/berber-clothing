@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
 import { requireAdmin } from "@/lib/adminAuth"
+import { parseDateInput } from "@/lib/dhaka"
 
 export async function GET() {
   const { error } = await requireAdmin()
@@ -25,8 +26,8 @@ export async function POST(req: Request) {
         thresholdQty: thresholdQty ? Number(thresholdQty) : null,
         thresholdAmt: thresholdAmt ? Number(thresholdAmt) : null,
         discountPct: Number(discountPct),
-        startsAt: startsAt ? new Date(startsAt) : null,
-        endsAt: endsAt ? new Date(endsAt) : null,
+        startsAt: startsAt ? parseDateInput(startsAt) : null,
+        endsAt: endsAt ? parseDateInput(endsAt, { endOfDay: true }) : null,
       },
     })
     return NextResponse.json({ discount }, { status: 201 })

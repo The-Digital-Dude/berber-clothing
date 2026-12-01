@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
 import { requireAdmin } from "@/lib/auth"
+import { parseDateInput } from "@/lib/dhaka"
 
 export async function GET() {
   const session = await requireAdmin()
@@ -26,8 +27,8 @@ export async function POST(req: NextRequest) {
       discountType: body.discountType || "PERCENTAGE",
       discountValue: Number(body.discountValue),
       isActive: body.isActive ?? true,
-      startsAt: body.startsAt ? new Date(body.startsAt) : null,
-      endsAt: body.endsAt ? new Date(body.endsAt) : null,
+      startsAt: body.startsAt ? parseDateInput(body.startsAt) : null,
+      endsAt: body.endsAt ? parseDateInput(body.endsAt, { endOfDay: true }) : null,
     },
   })
   return NextResponse.json(rule)

@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer"
 import prisma from "@/lib/prisma"
+import { dhakaYear } from "@/lib/dhaka"
 
 // ---------------------------------------------------------------------------
 // Transport factory — reads SMTP config from Setting table at call time.
@@ -135,7 +136,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 </div>
 <div class="body">${content}</div>
 <div class="footer">
-  <p>&copy; ${new Date().getFullYear()} ${store.name} &nbsp;·&nbsp; <a href="${store.url}" style="color:#888">${store.url}</a></p>
+  <p>&copy; ${dhakaYear()} ${store.name} &nbsp;·&nbsp; <a href="${store.url}" style="color:#888">${store.url}</a></p>
   <p style="margin-top:6px">Questions? Reply to this email or contact support.</p>
 </div>
 </div>
@@ -390,7 +391,7 @@ export async function sendGiftCardEmail(data: {
       <div class="label" style="text-align:center;margin-top:16px">Redemption code</div>
       <div style="font-size:24px;font-weight:700;font-family:monospace;letter-spacing:3px;margin-top:4px;background:#fff;border:2px dashed #ccc;border-radius:8px;padding:12px 24px;display:inline-block">${data.code}</div>
     </div>
-    ${data.expiresAt ? `<p class="muted" style="text-align:center">Valid until ${new Date(data.expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</p>` : ""}
+    ${data.expiresAt ? `<p class="muted" style="text-align:center">Valid until ${new Date(data.expiresAt).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka", day: "numeric", month: "long", year: "numeric" })}</p>` : ""}
     <a href="${store.url}" class="btn" style="display:block;text-align:center">Start shopping →</a>`
 
   await sendMail(data.to, `${data.senderName} sent you a ৳${data.amount.toLocaleString()} ${store.name} gift card`, baseTemplate(store, content))

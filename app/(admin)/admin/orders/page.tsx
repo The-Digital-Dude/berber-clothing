@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button"
 import prisma from "@/lib/prisma"
+import { loadOrders, summarize } from "@/lib/metrics"
 import OrdersFilters from "./OrdersFilters"
 import OrdersBulkClient from "./OrdersBulkClient"
 import AdminPagination from "@/components/admin/AdminPagination"
@@ -67,7 +68,7 @@ export default async function OrdersPage({
     fulfillmentCount,
     deliveredCount,
     cancelledCount,
-    revenueAggr,
+    partialCount,
     statusGroupCounts,
   ] = await Promise.all([
     prisma.order.findMany({
@@ -82,20 +83,22 @@ export default async function OrdersPage({
       take: limit,
     }).catch(() => []),
     prisma.order.count({ where }).catch(() => 0),
-    prisma.order.count().catch(() => 0),
-    prisma.order.count({ where: { status: "PENDING" } }).catch(() => 0),
-    prisma.order.count({ where: { status: { in: ["PROCESSING", "CONFIRMED", "SHIPPED"] } } }).catch(() => 0),
-    prisma.order.count({ where: { status: "DELIVERED" } }).catch(() => 0),
-    prisma.order.count({ where: { status: { in: ["CANCELLED", "RETURNED"] } } }).catch(() => 0),
-    prisma.order.aggregate({
-      where,
-      _sum: { total: true },
-    }).catch(() => ({ _sum: { total: null } })),
+    prisma.order.count({ where: { orderType: { not: "EXCHANGE" } } }).catch(() => 0),
+    prisma.order.count({ where: { status: "PENDING", orderType: { not: "EXCHANGE" } } }).catch(() => 0),
+    prisma.order.count({ where: { status: { in: ["PROCESSING", "CONFIRMED", "PACKED", "SHIPPED"] }, orderType: { not: "EXCHANGE" } } }).catch(() => 0),
+    prisma.order.count({ where: { status: "DELIVERED", orderType: { not: "EXCHANGE" } } }).catch(() => 0),
+    prisma.order.count({ where: { status: { in: ["CANCELLED", "RETURNED"] }, orderType: { not: "EXCHANGE" } } }).catch(() => 0),
+    prisma.order.count({ where: { status: "PARTIALLY_DELIVERED", orderType: { not: "EXCHANGE" } } }).catch(() => 0),
     prisma.order.groupBy({
       by: ["status"],
+      where: { orderType: { not: "EXCHANGE" } },
       _count: { _all: true },
     }).catch(() => []),
   ])
+
+  // Net sales of the filtered set: same definition as Reports/Dashboard (delivered orders, items minus discount)
+  const filtered = await loadOrders({ where }).catch(() => null)
+  const filteredSummary = filtered ? summarize(filtered.orders, filtered.sources) : null
 
   // Process status counts for filter tabs
   const statusCounts: Record<string, number> = {}
@@ -105,7 +108,7 @@ export default async function OrdersPage({
 
   const totalPages = Math.ceil(totalFiltered / limit) || 1
   const serializedOrders = serialize(orders)
-  const totalRev = Number(revenueAggr._sum.total || 0)
+  const totalRev = Math.round(filteredSummary?.netSales ?? 0)
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-16">
@@ -183,7 +186,9 @@ export default async function OrdersPage({
             <p className="text-2xl font-bold tracking-tight text-zinc-900 font-mono mt-1">
               {deliveredCount.toLocaleString()}
             </p>
-            <p className="text-[11px] text-emerald-600 font-medium mt-0.5">Completed orders</p>
+            <p className="text-[11px] text-emerald-600 font-medium mt-0.5">
+              Completed orders{partialCount > 0 ? ` · ${partialCount} partial` : ""}
+            </p>
           </div>
           <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-200/60">
             <ShoppingCart className="w-5 h-5" />
@@ -207,11 +212,13 @@ export default async function OrdersPage({
         {/* Order Volume Revenue */}
         <div className="bg-white rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/30 to-white p-4 shadow-2xs flex items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-medium text-emerald-700">Filtered Value</p>
+            <p className="text-xs font-medium text-emerald-700">Net Sales (Filtered)</p>
             <p className="text-2xl font-bold tracking-tight text-emerald-950 font-mono mt-1">
               ৳{totalRev.toLocaleString()}
             </p>
-            <p className="text-[11px] text-emerald-600/80 mt-0.5">{totalFiltered} matching orders</p>
+            <p className="text-[11px] text-emerald-600/80 mt-0.5">
+              {filteredSummary?.deliveredOrders ?? 0} delivered of {totalFiltered} matching
+            </p>
           </div>
           <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 border border-emerald-200">
             <TrendingUp className="w-5 h-5" />

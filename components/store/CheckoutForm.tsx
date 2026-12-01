@@ -7,6 +7,7 @@ import { useCartStore } from "@/store/useCartStore"
 import { useRouter } from "next/navigation"
 import { MapPin, CreditCard, ClipboardCheck, ChevronRight, Check, Gift, MessageSquare, User, Star, Wallet, Tag, Calendar, ShoppingBag, ChevronDown } from "lucide-react"
 import { DIVISIONS, getDistricts, getAreaSuggestions } from "@/lib/bangladeshAddress"
+import { dhakaDateKey } from "@/lib/dhaka"
 
 type CheckoutField = {
   id: string
@@ -270,12 +271,8 @@ export default function CheckoutForm({
     finally { setCouponLoading(false) }
   }
 
-  const minDeliveryDate = (() => {
-    const d = new Date(); d.setDate(d.getDate() + 1); return d.toISOString().split("T")[0]
-  })()
-  const maxDeliveryDate = (() => {
-    const d = new Date(); d.setDate(d.getDate() + 8); return d.toISOString().split("T")[0]
-  })()
+  const minDeliveryDate = dhakaDateKey(new Date(Date.now() + 1 * 24 * 60 * 60 * 1000))
+  const maxDeliveryDate = dhakaDateKey(new Date(Date.now() + 8 * 24 * 60 * 60 * 1000))
 
   const handleSubmitStep1 = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -753,7 +750,7 @@ export default function CheckoutForm({
                 {paymentMethod === "COD" ? "Cash on Delivery" : paymentMethod}
               </span>
               {deliveryDate && (
-                <p className="text-xs text-berber-text-muted pt-2">Preferred delivery: {new Date(deliveryDate + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</p>
+                <p className="text-xs text-berber-text-muted pt-2">Preferred delivery: {new Date(deliveryDate + "T00:00:00").toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka", day: "numeric", month: "long", year: "numeric" })}</p>
               )}
             </div>
           )}

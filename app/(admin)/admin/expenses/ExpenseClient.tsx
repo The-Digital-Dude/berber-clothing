@@ -20,6 +20,7 @@ import {
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import AdminPagination from "@/components/admin/AdminPagination"
+import { dhakaDateKey } from "@/lib/dhaka"
 
 const CATEGORIES = ["Rent", "Utilities", "Salaries", "Marketing", "Packaging", "Delivery", "Other"]
 
@@ -63,7 +64,7 @@ export function ExpenseClient({
   const [editing, setEditing] = useState<Expense | null>(null)
   const [category, setCategory] = useState("Rent")
   const [amount, setAmount] = useState("")
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useState(dhakaDateKey())
   const [note, setNote] = useState("")
   const [saving, setSaving] = useState(false)
   const [search, setSearch] = useState(currentSearch)
@@ -95,7 +96,7 @@ export function ExpenseClient({
     setEditing(null)
     setCategory("Rent")
     setAmount("")
-    setDate(new Date().toISOString().slice(0, 10))
+    setDate(dhakaDateKey())
     setNote("")
     setIsDialogOpen(true)
   }
@@ -104,7 +105,7 @@ export function ExpenseClient({
     setEditing(exp)
     setCategory(exp.category)
     setAmount(String(exp.amount))
-    setDate(new Date(exp.date).toISOString().slice(0, 10))
+    setDate(dhakaDateKey(new Date(exp.date)))
     setNote(exp.note || "")
     setIsDialogOpen(true)
   }
@@ -306,11 +307,9 @@ export function ExpenseClient({
                       <div className="flex items-center gap-1.5">
                         <Calendar className="w-3.5 h-3.5 text-zinc-400" />
                         <span>
-                          {new Date(e.date).toLocaleDateString("en-GB", {
-                            day: "numeric",
+                          {new Date(e.date).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka", day: "numeric",
                             month: "short",
-                            year: "numeric",
-                          })}
+                            year: "numeric", })}
                         </span>
                       </div>
                     </td>

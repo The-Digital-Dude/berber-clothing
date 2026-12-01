@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
 import { requireAdmin } from "@/lib/adminAuth"
+import { dhakaYear } from "@/lib/dhaka"
 
 // Lets staff create an order on a customer's behalf — for orders taken over
 // phone, Facebook Messenger, or WhatsApp, which is how most small BD sellers
@@ -57,7 +58,7 @@ export async function POST(req: Request) {
       }
 
       const orderCount = await tx.order.count()
-      const orderNumber = `ORD-${new Date().getFullYear()}-${String(orderCount + 1).padStart(4, "0")}`
+      const orderNumber = `ORD-${dhakaYear()}-${String(orderCount + 1).padStart(4, "0")}`
 
       const customerEmail = address.email?.trim() || null
       let matchedUserId: string | null = null

@@ -119,7 +119,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
         <h1 className="text-4xl font-heading font-bold text-berber-black mb-4 leading-tight">{post.title}</h1>
         <div className="flex items-center gap-4 text-sm text-berber-text-muted mb-10 pb-8 border-b border-berber-border">
           <span>By {post.authorName}</span>
-          {post.publishedAt && <span>{new Date(post.publishedAt).toLocaleDateString("en-BD", { year: "numeric", month: "long", day: "numeric" })}</span>}
+          {post.publishedAt && <span>{new Date(post.publishedAt).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka", year: "numeric", month: "long", day: "numeric" })}</span>}
           {post.tags && (
             <div className="flex gap-2 flex-wrap">
               {post.tags.split(",").map((t) => (

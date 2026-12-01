@@ -124,7 +124,7 @@ export default function BlogAdminClient({ data }: { data: Post[] }) {
                 <TableCell className="font-medium">{p.title}</TableCell>
                 <TableCell className="text-sm text-muted-foreground">{p.authorName}</TableCell>
                 <TableCell><Badge variant={p.isPublished ? "default" : "secondary"}>{p.isPublished ? "Published" : "Draft"}</Badge></TableCell>
-                <TableCell className="text-sm text-muted-foreground">{new Date(p.createdAt).toLocaleDateString()}</TableCell>
+                <TableCell className="text-sm text-muted-foreground">{new Date(p.createdAt).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka" })}</TableCell>
                 <TableCell className="text-right space-x-1">
                   {p.isPublished && <a href={`/blog/${p.slug}`} target="_blank" rel="noopener noreferrer"><Button variant="ghost" size="sm"><ExternalLink className="h-4 w-4" /></Button></a>}
                   <Button variant="ghost" size="sm" onClick={() => openEdit(p)}><Pencil className="h-4 w-4" /></Button>

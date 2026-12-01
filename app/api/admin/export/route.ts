@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
+import { bucketOf, valueOfOrder } from "@/lib/metrics"
 import { requireAdmin } from "@/lib/auth"
+import { parseDateInput } from "@/lib/dhaka"
+import { dhakaDateKey } from "@/lib/dhaka"
 
 function toCSV(rows: Record<string, any>[]): string {
   if (!rows.length) return ""
@@ -25,8 +28,8 @@ export async function GET(req: NextRequest) {
 
   const dateFilter = from || to ? {
     createdAt: {
-      ...(from ? { gte: new Date(from) } : {}),
-      ...(to ? { lte: new Date(to) } : {}),
+      ...(from ? { gte: parseDateInput(from) } : {}),
+      ...(to ? { lte: parseDateInput(to, { endOfDay: true }) } : {}),
     },
   } : {}
 
@@ -38,13 +41,13 @@ export async function GET(req: NextRequest) {
       where: dateFilter,
       include: {
         user: { select: { name: true, email: true } },
-        items: { select: { productName: true, quantity: true, price: true, size: true, color: true } },
+        items: { select: { productId: true, productName: true, quantity: true, deliveredQuantity: true, price: true, size: true, color: true, exchangeReplacesItemId: true, exchangeReturnStatus: true } },
       },
       orderBy: { createdAt: "desc" },
     })
     const rows = orders.map(o => ({
       orderNumber: o.orderNumber,
-      date: o.createdAt.toISOString().split("T")[0],
+      date: dhakaDateKey(o.createdAt),
       status: o.status,
       paymentMethod: o.paymentMethod,
       paymentStatus: o.paymentStatus,
@@ -58,6 +61,8 @@ export async function GET(req: NextRequest) {
       discount: Number(o.discount),
       shippingCharge: Number(o.shippingCharge),
       total: Number(o.total),
+      countsAs: bucketOf(o as any),
+      netSales: Math.round(valueOfOrder(o as any, new Map()).netSales),
       items: o.items.map(i => `${i.productName} x${i.quantity} (${i.size}/${i.color}) @৳${Number(i.price)}`).join(" | "),
     }))
     csv = toCSV(rows)
@@ -66,8 +71,13 @@ export async function GET(req: NextRequest) {
     const customers = await prisma.user.findMany({
       where: { role: "CUSTOMER", ...dateFilter },
       include: {
-        orders: { select: { total: true, createdAt: true } },
-        _count: { select: { orders: true } },
+        orders: {
+          select: {
+            id: true, createdAt: true, status: true, orderType: true, subtotal: true, discount: true, shippingCharge: true, total: true,
+            paymentMethod: true, paymentStatus: true, partialItemsConfirmed: true, partialCollectedAmount: true,
+            items: { select: { productId: true, quantity: true, deliveredQuantity: true, price: true, exchangeReplacesItemId: true, exchangeReturnStatus: true } },
+          },
+        },
       },
       orderBy: { createdAt: "desc" },
     })
@@ -76,10 +86,11 @@ export async function GET(req: NextRequest) {
       name: c.name || "",
       email: c.email,
       phone: c.phone || "",
-      joined: c.createdAt.toISOString().split("T")[0],
-      totalOrders: c._count.orders,
-      ltv: c.orders.reduce((sum, o) => sum + Number(o.total), 0).toFixed(2),
-      lastOrder: c.orders.length ? c.orders.sort((a, b) => +b.createdAt - +a.createdAt)[0].createdAt.toISOString().split("T")[0] : "",
+      joined: dhakaDateKey(c.createdAt),
+      totalOrders: c.orders.filter((o) => o.orderType !== "EXCHANGE").length,
+      // lifetime value = net sales of delivered orders (same as Reports/Customers)
+      ltv: c.orders.reduce((sum, o) => sum + valueOfOrder(o as any, new Map()).netSales, 0).toFixed(2),
+      lastOrder: c.orders.length ? dhakaDateKey(c.orders.sort((a, b) => +b.createdAt - +a.createdAt)[0].createdAt) : "",
     }))
     csv = toCSV(rows)
     filename = `customers-${Date.now()}.csv`

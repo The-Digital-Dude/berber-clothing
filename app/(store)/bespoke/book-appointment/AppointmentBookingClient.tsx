@@ -21,6 +21,7 @@ import {
   Info,
 } from "lucide-react"
 import Link from "next/link"
+import { dhakaDateKey, dhakaParts, dhakaStartOfDay } from "@/lib/dhaka"
 
 const PURPOSES = [
   {
@@ -94,14 +95,14 @@ export default function AppointmentBookingClient() {
 
   // Generate next 14 days for date picker
   const dates = Array.from({ length: 14 }).map((_, i) => {
-    const d = new Date()
-    d.setDate(d.getDate() + (i === 0 ? 1 : i + 1)) // starting tomorrow
-    const isoDate = d.toISOString().split("T")[0]
+    // starting tomorrow, counted in Dhaka calendar days
+    const d = new Date(dhakaStartOfDay().getTime() + (i + 1) * 24 * 60 * 60 * 1000)
+    const isoDate = dhakaDateKey(d)
     return {
       iso: isoDate,
-      dayName: d.toLocaleDateString("en-US", { weekday: "short" }),
-      dayNum: d.getDate(),
-      monthName: d.toLocaleDateString("en-US", { month: "short" }),
+      dayName: d.toLocaleDateString("en-US", { timeZone: "Asia/Dhaka", weekday: "short" }),
+      dayNum: dhakaParts(d).day,
+      monthName: d.toLocaleDateString("en-US", { timeZone: "Asia/Dhaka", month: "short" }),
     }
   })
 

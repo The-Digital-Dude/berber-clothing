@@ -129,8 +129,8 @@ export default function CampaignComposer({ campaigns: initial, subscriberCount }
               <p className="text-sm text-muted-foreground">{c.subject}</p>
               <p className="text-xs text-muted-foreground">
                 {c.status === "SENT"
-                  ? `Sent ${new Date(c.sentAt!).toLocaleDateString()} · ${c.recipientCount} recipients`
-                  : `Created ${new Date(c.createdAt).toLocaleDateString()}`}
+                  ? `Sent ${new Date(c.sentAt!).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka" })} · ${c.recipientCount} recipients`
+                  : `Created ${new Date(c.createdAt).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka" })}`}
               </p>
             </div>
             <div className="flex gap-2 shrink-0">

@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
             <a href="${siteUrl}/shop" style="display:inline-block;margin-top:16px;padding:14px 28px;background:#0f0e0c;color:#fff;text-decoration:none;border-radius:8px;font-weight:600">Shop Now</a>
           </div>
           <div style="padding:16px 32px;background:#f9f5ef;text-align:center">
-            <p style="color:#aaa;font-size:12px;margin:0">Expires: ${expiresAt.toLocaleDateString("en-BD", { day: "numeric", month: "long", year: "numeric" })} · Berber, Dhaka</p>
+            <p style="color:#aaa;font-size:12px;margin:0">Expires: ${expiresAt.toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka", day: "numeric", month: "long", year: "numeric" })} · Berber, Dhaka</p>
           </div>
         </div>
       `,

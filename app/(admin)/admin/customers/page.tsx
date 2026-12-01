@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma"
+import { valueOfOrder } from "@/lib/metrics"
 import { CustomerClient } from "./CustomerClient"
 import { Users, UserCheck, ShoppingBag, DollarSign } from "lucide-react"
 
@@ -29,7 +30,10 @@ export default async function CustomersPage({
   const users = await prisma.user.findMany({
     where: searchWhere,
     include: {
-      orders: { orderBy: { createdAt: "desc" } },
+      orders: {
+        orderBy: { createdAt: "desc" },
+        include: { items: { select: { productId: true, quantity: true, deliveredQuantity: true, price: true, exchangeReplacesItemId: true, exchangeReturnStatus: true } } },
+      },
     },
     orderBy: { createdAt: "desc" },
   })
@@ -49,7 +53,13 @@ export default async function CustomersPage({
         : {}),
     },
     orderBy: { createdAt: "desc" },
+    include: { items: { select: { productId: true, quantity: true, deliveredQuantity: true, price: true, exchangeReplacesItemId: true, exchangeReturnStatus: true } } },
   })
+
+  // Total spent = net sales (delivered orders, items minus discount). Same definition as Reports.
+  const noSources = new Map<string, { productId: string }>()
+  const spentOf = (orders: any[]) => orders.reduce((sum, o) => sum + valueOfOrder(o, noSources).netSales, 0)
+  const placedOf = (orders: any[]) => orders.filter((o) => o.orderType !== "EXCHANGE").length
 
   // Group by guestEmail when present, otherwise by "name|phone" fingerprint
   const guestMap = new Map<string, typeof guestOrders>()
@@ -62,9 +72,7 @@ export default async function CustomersPage({
   }
 
   const registeredCustomers = users.map((user) => {
-    const totalSpent = user.orders
-      .filter((o) => o.paymentStatus === "PAID" || o.status === "DELIVERED")
-      .reduce((sum, o) => sum + Number(o.total), 0)
+    const totalSpent = spentOf(user.orders)
     return {
       id: user.id,
       name: user.name || "—",
@@ -74,7 +82,7 @@ export default async function CustomersPage({
       isLocked: user.isLocked,
       abandonedCartEmailsEnabled: user.abandonedCartEmailsEnabled,
       joinedDate: user.createdAt.toISOString(),
-      totalOrders: user.orders.length,
+      totalOrders: placedOf(user.orders),
       totalSpent,
       lastOrderAt: user.orders[0]?.createdAt.toISOString() ?? user.createdAt.toISOString(),
       orders: user.orders.map((o) => ({
@@ -89,9 +97,7 @@ export default async function CustomersPage({
 
   const guestCustomers = Array.from(guestMap.entries()).map(([, orders]) => {
     const latest = orders[0]
-    const totalSpent = orders
-      .filter((o) => o.paymentStatus === "PAID" || o.status === "DELIVERED")
-      .reduce((sum, o) => sum + Number(o.total), 0)
+    const totalSpent = spentOf(orders)
     const email = latest.guestEmail ?? `guest-${latest.id}@no-email`
     return {
       id: `guest:${email}`,
@@ -102,7 +108,7 @@ export default async function CustomersPage({
       isLocked: false,
       abandonedCartEmailsEnabled: true,
       joinedDate: latest.createdAt.toISOString(),
-      totalOrders: orders.length,
+      totalOrders: placedOf(orders),
       totalSpent,
       lastOrderAt: latest.createdAt.toISOString(),
       orders: orders.map((o) => ({

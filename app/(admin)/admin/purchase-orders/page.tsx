@@ -101,7 +101,7 @@ export default async function PurchaseOrdersPage() {
                     </TableCell>
 
                     <TableCell className="text-zinc-500 font-mono text-[11px]">
-                      {new Date(po.createdAt).toLocaleDateString()}
+                      {new Date(po.createdAt).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka" })}
                     </TableCell>
 
                     <TableCell className="text-right pr-5">

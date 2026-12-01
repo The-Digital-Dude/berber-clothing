@@ -14,6 +14,7 @@ import { linkReferralIfPresent } from "@/lib/referral"
 import { createAdminNotification } from "@/lib/adminNotifications"
 import { validateSuitPurchase } from "@/lib/suitPurchasePolicy"
 import { isBkashConfigured } from "@/lib/bkash"
+import { dhakaYear } from "@/lib/dhaka"
 
 export async function POST(req: Request) {
   try {
@@ -306,7 +307,7 @@ export async function POST(req: Request) {
       serverTotal = Math.max(0, serverSubtotal + serverShippingCharge + serverTaxAmount + serverGiftWrapCharge - autoDiscountAmount - serverLoyaltyDiscount - serverCreditDiscount - serverCouponDiscount)
 
       const orderCount = await tx.order.count()
-      const orderNumber = `ORD-${new Date().getFullYear()}-${String(orderCount + 1).padStart(4, "0")}`
+      const orderNumber = `ORD-${dhakaYear()}-${String(orderCount + 1).padStart(4, "0")}`
 
       const newOrder = await tx.order.create({
         data: {

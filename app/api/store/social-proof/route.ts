@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
+import { dhakaStartOfDay } from "@/lib/dhaka"
 
 export const dynamic = "force-dynamic"
 
@@ -29,7 +30,7 @@ export async function GET(req: Request) {
   // Sold today count (for the specific product)
   let soldToday = 0
   if (productId) {
-    const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0)
+    const todayStart = dhakaStartOfDay()
     const agg = await prisma.orderItem.aggregate({
       where: { productId, order: { createdAt: { gte: todayStart }, status: { notIn: ["CANCELLED"] } } },
       _sum: { quantity: true },

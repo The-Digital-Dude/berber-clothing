@@ -396,7 +396,7 @@ export default function InventoryBulkClient({
               <span>Realized Sales, Revenue & Gross Profit Performance</span>
             </h2>
             <p className="text-xs text-zinc-500 mt-0.5">
-              Financial calculation based on actual customer orders and product unit costings (excluding cancelled orders).
+              Financial calculation based on actual customer orders and product unit costings (delivered orders only; same definitions as Reports and Dashboard).
             </p>
           </div>
 
@@ -430,7 +430,7 @@ export default function InventoryBulkClient({
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 pt-1">
           {/* Gross Revenue */}
           <div className="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200/80 space-y-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Gross Sales Volume</span>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Item Value Sold (before discount)</span>
             <p className="text-lg sm:text-xl font-bold font-mono text-zinc-900">
               ৳{Math.round(currentMetrics.grossRevenue).toLocaleString()}
             </p>
@@ -439,7 +439,7 @@ export default function InventoryBulkClient({
 
           {/* Net Product Revenue */}
           <div className="p-3.5 rounded-xl bg-blue-50/50 border border-blue-200/70 space-y-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700">Net Product Revenue</span>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700">Net Sales (after discount)</span>
             <p className="text-lg sm:text-xl font-bold font-mono text-blue-900">
               ৳{Math.round(currentMetrics.netRevenue).toLocaleString()}
             </p>
@@ -470,7 +470,7 @@ export default function InventoryBulkClient({
             <p className="text-lg sm:text-xl font-bold font-mono text-emerald-800">
               {Math.round(currentMetrics.margin)}%
             </p>
-            <span className="text-[10px] text-emerald-600/80 block font-medium">From {currentMetrics.ordersCount} orders</span>
+            <span className="text-[10px] text-emerald-600/80 block font-medium">From {currentMetrics.ordersCount} delivered orders</span>
           </div>
         </div>
       </div>

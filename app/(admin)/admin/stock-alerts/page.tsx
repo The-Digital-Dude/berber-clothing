@@ -70,7 +70,7 @@ export default async function StockAlertsPage() {
                 </div>
                 <div className="text-sm text-gray-700 shrink-0">{alert.email}</div>
                 <div className="text-xs text-gray-400 shrink-0">
-                  {new Date(alert.createdAt).toLocaleDateString("en-BD")}
+                  {new Date(alert.createdAt).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka" })}
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <span className={`text-[10px] font-bold uppercase tracking-wider border rounded-full px-2 py-0.5 ${

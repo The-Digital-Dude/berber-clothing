@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma"
+import { dhakaStartOfDay, loadOrders, rangeFor, summarize } from "@/lib/metrics"
 import { requireAdmin } from "@/lib/adminAuth"
 import { redirect } from "next/navigation"
 import InventoryBulkClient from "./InventoryBulkClient"
@@ -40,20 +41,13 @@ export default async function InventoryPage({
       : {}),
   }
 
-  // Timeframe date boundaries
+  // Timeframe boundaries: Dhaka calendar days, identical to every other report (lib/metrics.ts)
   const now = new Date()
-  const startOfToday = new Date(now)
-  startOfToday.setHours(0, 0, 0, 0)
-
-  const d7 = new Date(now)
-  d7.setDate(d7.getDate() - 6)
-  d7.setHours(0, 0, 0, 0)
-
-  const d30 = new Date(now)
-  d30.setDate(d30.getDate() - 29)
-  d30.setHours(0, 0, 0, 0)
-
-  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1)
+  const startOfToday = dhakaStartOfDay(now)
+  const { from: d7 } = rangeFor(7, now)
+  const { from: d30, to: windowEnd } = rangeFor(30, now)
+  const dhakaNow = new Date(now.getTime() + 6 * 60 * 60 * 1000)
+  const startOfMonth = new Date(Date.UTC(dhakaNow.getUTCFullYear(), dhakaNow.getUTCMonth(), 1) - 6 * 60 * 60 * 1000)
 
   const [
     variants,
@@ -62,7 +56,6 @@ export default async function InventoryPage({
     outOfStockCount,
     lowStockCount,
     allVariantsValuation,
-    ordersWithItems,
   ] = await Promise.all([
     prisma.productVariant.findMany({
       where,
@@ -83,27 +76,6 @@ export default async function InventoryPage({
         product: { select: { price: true } },
       },
     }),
-    prisma.order.findMany({
-      // Cancelled and returned orders aren't real sales -- excluding both
-      // keeps this consistent with the Reports page P&L, which uses the same
-      // COGS/revenue methodology.
-      where: { status: { notIn: ["CANCELLED", "RETURNED"] } },
-      select: {
-        id: true,
-        createdAt: true,
-        subtotal: true,
-        discount: true,
-        shippingCharge: true,
-        total: true,
-        items: {
-          select: {
-            quantity: true,
-            price: true,
-            variant: { select: { costPrice: true } },
-          },
-        },
-      },
-    }).catch(() => []),
   ])
 
   // 1. Calculate Warehouse Stock Valuation (Current Inventory)
@@ -123,48 +95,27 @@ export default async function InventoryPage({
   const projectedGrossProfit = totalRetailValue - totalInventoryCost
   const projectedMargin = totalRetailValue > 0 ? (projectedGrossProfit / totalRetailValue) * 100 : 0
 
-  // 2. Calculate Realized Sales Performance (Historical & Real-Time Orders)
-  function computeMetrics(ordersList: typeof ordersWithItems) {
-    let grossRevenue = 0
-    let netRevenue = 0
-    let cogs = 0
-    let unitsSold = 0
-    const ordersCount = ordersList.length
-
-    for (const o of ordersList) {
-      const orderSubtotal = Number(o.subtotal || 0)
-      const orderDiscount = Number(o.discount || 0)
-      grossRevenue += orderSubtotal
-      netRevenue += Math.max(0, orderSubtotal - orderDiscount)
-
-      for (const item of o.items) {
-        const qty = Number(item.quantity || 0)
-        const cost = Number(item.variant?.costPrice || 0)
-        unitsSold += qty
-        cogs += qty * cost
-      }
-    }
-
-    const grossProfit = netRevenue - cogs
-    const margin = netRevenue > 0 ? (grossProfit / netRevenue) * 100 : 0
-
+  // 2. Realized sales: delivered orders only (shared definition, lib/metrics.ts)
+  const { orders: salesOrders, sources } = await loadOrders({ to: windowEnd })
+  function computeMetrics(from: Date) {
+    const m = summarize(salesOrders.filter((o) => o.createdAt >= from), sources)
     return {
-      grossRevenue,
-      netRevenue,
-      cogs,
-      grossProfit,
-      margin,
-      unitsSold,
-      ordersCount,
+      grossRevenue: m.grossSales,
+      netRevenue: m.netSales,
+      cogs: m.cogs,
+      grossProfit: m.grossProfit,
+      margin: m.margin,
+      unitsSold: m.units,
+      ordersCount: m.deliveredOrders,
     }
   }
 
   const salesPerformance = {
-    today: computeMetrics(ordersWithItems.filter((o) => new Date(o.createdAt) >= startOfToday)),
-    d7: computeMetrics(ordersWithItems.filter((o) => new Date(o.createdAt) >= d7)),
-    d30: computeMetrics(ordersWithItems.filter((o) => new Date(o.createdAt) >= d30)),
-    thisMonth: computeMetrics(ordersWithItems.filter((o) => new Date(o.createdAt) >= startOfMonth)),
-    allTime: computeMetrics(ordersWithItems),
+    today: computeMetrics(startOfToday),
+    d7: computeMetrics(d7),
+    d30: computeMetrics(d30),
+    thisMonth: computeMetrics(startOfMonth),
+    allTime: computeMetrics(new Date(0)),
   }
 
   const totalPages = Math.ceil(totalFiltered / limit) || 1

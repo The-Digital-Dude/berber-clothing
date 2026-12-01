@@ -11,11 +11,9 @@ export default function MasterCutSheetClient({ order }: { order: any }) {
       ? JSON.parse(order.customMeasurements)
       : order.customMeasurements || order.measurementProfile || {}
 
-  const printDate = new Date().toLocaleDateString("en-US", {
-    year: "numeric",
+  const printDate = new Date().toLocaleDateString("en-US", { timeZone: "Asia/Dhaka", year: "numeric",
     month: "long",
-    day: "numeric",
-  })
+    day: "numeric", })
 
   return (
     <div className="bg-white text-black min-h-screen p-4 md:p-8 font-mono text-xs selection:bg-black selection:text-white">

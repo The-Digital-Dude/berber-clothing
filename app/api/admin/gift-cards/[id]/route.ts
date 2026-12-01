@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
 import { requireAdmin } from "@/lib/auth"
+import { parseDateInput } from "@/lib/dhaka"
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await requireAdmin()
@@ -11,7 +12,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     where: { id },
     data: {
       isActive: data.isActive ?? undefined,
-      expiresAt: data.expiresAt ? new Date(data.expiresAt) : undefined,
+      expiresAt: data.expiresAt ? parseDateInput(data.expiresAt, { endOfDay: true }) : undefined,
       balance: data.balance !== undefined ? Number(data.balance) : undefined,
     },
   })

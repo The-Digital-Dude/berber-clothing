@@ -222,7 +222,7 @@ export default function ReviewSection({ productId }: { productId: string }) {
               <div className="flex items-center justify-between mb-1">
                 <span className="font-bold text-sm text-berber-black">{r.user.name || "Anonymous"}</span>
                 <span className="text-xs text-berber-text-muted">
-                  {new Date(r.createdAt).toLocaleDateString("en-BD")}
+                  {new Date(r.createdAt).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka" })}
                 </span>
               </div>
               <StarRow value={r.rating} />
