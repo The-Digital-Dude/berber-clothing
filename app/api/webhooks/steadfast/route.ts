@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache"
 import crypto from "crypto"
 import prisma from "@/lib/prisma"
 import { sendOrderStatusUpdate } from "@/lib/email"
+import { sendDeliveredPurchases } from "@/lib/metaPurchase"
 
 // Map Steadfast courier status to Berber internal status
 function mapSteadfastStatus(sfStatus: string): {
@@ -218,6 +219,7 @@ export async function POST(req: Request) {
       }).catch(() => {})
 
       // Send customer notification email if status changed to DELIVERED / RETURNED
+      if (mapped.orderStatus === "DELIVERED") await sendDeliveredPurchases(5).catch(() => {})
       const customerEmail = order.guestEmail || order.user?.email
       const customerName = order.shippingName || order.user?.name || "there"
 

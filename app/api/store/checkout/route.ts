@@ -8,7 +8,6 @@ import { refreshCustomerSegments } from "@/lib/customerSegments"
 import { cookies } from "next/headers"
 import { sendOrderConfirmation, sendAdminNewOrder } from "@/lib/email"
 import { brevoOrderPlaced, brevoAddTags } from "@/lib/brevo"
-import { sendPurchaseEvent } from "@/lib/metaConversionsApi"
 import { createAdminClient } from "@/lib/supabase"
 import { linkReferralIfPresent } from "@/lib/referral"
 import { createAdminNotification } from "@/lib/adminNotifications"
@@ -312,6 +311,11 @@ export async function POST(req: Request) {
       const newOrder = await tx.order.create({
         data: {
           orderNumber,
+          // Attribution signals kept for the delivery-time Meta Purchase.
+          metaFbp: (req.headers.get("cookie") || "").match(/(?:^|; )_fbp=([^;]+)/)?.[1] || null,
+          metaFbc: (req.headers.get("cookie") || "").match(/(?:^|; )_fbc=([^;]+)/)?.[1] || null,
+          metaClientIp: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || null,
+          metaUserAgent: req.headers.get("user-agent"),
           userId: userId || null,
           isGuest: Boolean(isGuest || !userId),
           guestEmail: guestEmail?.trim() || null,
@@ -555,36 +559,9 @@ export async function POST(req: Request) {
       })
     }
 
-    // Meta Conversions API — server-side Purchase event (fire-and-forget).
-    // Uses order.id as the event_id so Meta deduplicates this against the
-    // client-side Pixel Purchase event fired with the same eventID.
-    ;(async () => {
-      const cookieHeader = req.headers.get("cookie") || ""
-      // Anchored so `_fbc=` can't accidentally match inside an unrelated
-      // cookie whose name happens to end the same way (e.g. "xyz_fbc=...")
-      const getCookie = (name: string) => cookieHeader.match(new RegExp(`(?:^|; )${name}=([^;]+)`))?.[1] || null
-      const pixelSetting = await prisma.setting.findUnique({ where: { key: "meta_pixel_id" } }).catch(() => null)
-      await sendPurchaseEvent({
-        eventId: order.id,
-        value: serverTotal,
-        email: toEmail,
-        phone: address.phone,
-        eventSourceUrl: `${process.env.NEXT_PUBLIC_SITE_URL || "https://www.berber.clothing"}/order/${order.orderNumber}`,
-        clientIp: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
-          || req.headers.get("x-real-ip")
-          || req.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim()
-          || null,
-        userAgent: req.headers.get("user-agent"),
-        fbp: getCookie("_fbp"),
-        fbc: getCookie("_fbc"),
-        datasetId: pixelSetting?.value || null,
-        contentIds: items.map((item: any) => item.productId),
-        externalId: userId || toEmail || address.phone || null,
-        fullName: address.name || null,
-        city: address.district || null,
-        state: address.division || null,
-      })
-    })().catch(() => {})
+    // No Meta Purchase here on purpose: the server Purchase is sent by
+    // lib/metaPurchase.ts once the courier confirms delivery, with the real
+    // delivered value (cancelled/returned/partial orders must not count).
 
     return NextResponse.json({ orderId: order.id, depositAmount, accountCreated: accountJustCreated })
   } catch (error: any) {

@@ -267,6 +267,28 @@ export default async function DashboardPage() {
         </div>
       )}
 
+      {/* Order value vs delivered value (last 30 Dhaka days, by order date) */}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <KpiCard
+          title="30-Day Total Order Value"
+          value={`৳${Math.round(summary30d.orderValue).toLocaleString()}`}
+          sub={`${summary30d.placed} orders placed, all statuses, before shipping`}
+          trend="up"
+          icon={ShoppingCart}
+          color="blue"
+          href="/admin/reports"
+        />
+        <KpiCard
+          title="30-Day Total Delivered Value"
+          value={`৳${Math.round(summary30d.deliveredValue).toLocaleString()}`}
+          sub={`${summary30d.orderValue > 0 ? ((summary30d.deliveredValue / summary30d.orderValue) * 100).toFixed(1) : "0.0"}% of order value delivered`}
+          trend="up"
+          icon={CheckCircle2}
+          color="emerald"
+          href="/admin/reports"
+        />
+      </div>
+
       {/* Comparative KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard

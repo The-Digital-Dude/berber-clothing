@@ -271,6 +271,12 @@ model Order {
   status          String   @default("PENDING")
   paymentMethod   String
   paymentStatus   String @default("UNPAID")
+  // Meta Purchase is sent only once the courier confirms delivery (real value).
+  metaPurchaseSentAt DateTime?
+  metaFbp            String?
+  metaFbc            String?
+  metaClientIp       String?
+  metaUserAgent      String?
   subtotal        Decimal
   discount        Decimal       @default(0)
   shippingCharge  Decimal       @default(0)

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
+import { sendDeliveredPurchases } from "@/lib/metaPurchase"
 import { requireAdmin } from "@/lib/adminAuth"
 import { createConsignment, getConsignmentStatus } from "@/lib/steadfast"
 import { sendOrderDelivered, sendOrderStatusUpdate } from "@/lib/email"
@@ -171,6 +172,7 @@ export async function GET(req: NextRequest) {
           items: { take: 1, include: { product: { select: { name: true } } } },
         },
       })
+      if (internalStatus === "DELIVERED") await sendDeliveredPurchases(5).catch(() => {})
       const toEmail = order.user?.email || order.guestEmail
       if (toEmail && internalStatus === "DELIVERED") {
         sendOrderDelivered({

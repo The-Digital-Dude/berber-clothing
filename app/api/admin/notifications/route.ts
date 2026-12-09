@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma"
 import { requireAdmin } from "@/lib/adminAuth"
 import { raiseExchangeReminders } from "@/lib/exchangeReminders"
 import { reconcilePartialDeliveries } from "@/lib/partialDelivery"
+import { sweepMetaPurchases } from "@/lib/metaPurchase"
 
 export async function GET() {
   const { session, error } = await requireAdmin()
@@ -10,6 +11,7 @@ export async function GET() {
 
   await raiseExchangeReminders()
   await reconcilePartialDeliveries()
+  await sweepMetaPurchases()
 
   const notifications = await prisma.adminNotification.findMany({
     orderBy: { createdAt: "desc" },

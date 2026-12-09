@@ -183,6 +183,20 @@ export function ReportsClient() {
         </div>
       </div>
 
+      {/* Order value vs delivered value */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="p-4 rounded-2xl border border-zinc-200/90 bg-white shadow-2xs">
+          <p className="text-xs font-semibold text-zinc-700 uppercase tracking-wider">Total Order Value</p>
+          <h3 className="text-xl font-bold text-zinc-900 mt-1">৳{data.summary.orderValue.toLocaleString()}</h3>
+          <span className="text-xs text-zinc-600 font-medium">{data.summary.totalOrders} orders placed, all statuses, after discounts, before shipping</span>
+        </div>
+        <div className="p-4 rounded-2xl border border-emerald-200/70 bg-emerald-50/40">
+          <p className="text-xs font-semibold text-emerald-900 uppercase tracking-wider">Total Delivered Value</p>
+          <h3 className="text-xl font-bold text-emerald-950 mt-1">৳{data.summary.deliveredValue.toLocaleString()}</h3>
+          <span className="text-xs text-emerald-900/70 font-medium">{data.summary.deliveredShare.toFixed(1)}% of order value reached the customer (partial deliveries count only what was delivered)</span>
+        </div>
+      </div>
+
       {/* Not-yet-sales: kept separate so Net Sales only ever means delivered */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="p-4 rounded-2xl border border-blue-200/70 bg-blue-50/40">
@@ -276,6 +290,13 @@ export function ReportsClient() {
             </table>
             <table className="w-full">
               <tbody className="divide-y divide-zinc-100">
+                <tr><td className="py-1.5 font-bold text-zinc-800">Total Order Value</td><td className="py-1.5 text-right font-bold">৳{data.reconciliation.orderValue.toLocaleString()}</td></tr>
+                <tr><td className="py-1.5 pl-3 text-zinc-500">Delivered value</td><td className="py-1.5 text-right">৳{data.reconciliation.deliveredValue.toLocaleString()}</td></tr>
+                <tr><td className="py-1.5 pl-3 text-zinc-500">Undelivered part of partials</td><td className="py-1.5 text-right">৳{data.reconciliation.undeliveredValue.toLocaleString()}</td></tr>
+                <tr><td className="py-1.5 pl-3 text-zinc-500">In pipeline</td><td className="py-1.5 text-right">৳{data.reconciliation.pipelineValue.toLocaleString()}</td></tr>
+                <tr><td className="py-1.5 pl-3 text-zinc-500">Needs review</td><td className="py-1.5 text-right">৳{data.reconciliation.reviewValue.toLocaleString()}</td></tr>
+                <tr><td className="py-1.5 pl-3 text-zinc-500">Cancelled</td><td className="py-1.5 text-right">৳{data.reconciliation.cancelledValue.toLocaleString()}</td></tr>
+                <tr><td className="py-1.5 pl-3 text-zinc-500">Returned</td><td className="py-1.5 text-right">৳{data.reconciliation.returnedValue.toLocaleString()}</td></tr>
                 <tr><td className="py-1.5 text-zinc-600">Item value of delivered orders</td><td className="py-1.5 text-right">৳{data.reconciliation.itemValue.toLocaleString()}</td></tr>
                 <tr><td className="py-1.5 text-zinc-600">− Discounts</td><td className="py-1.5 text-right">৳{data.reconciliation.discount.toLocaleString()}</td></tr>
                 <tr><td className="py-1.5 font-bold text-zinc-800">= Net Sales</td><td className="py-1.5 text-right font-bold">৳{data.reconciliation.netSales.toLocaleString()}</td></tr>

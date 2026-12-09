@@ -45,6 +45,8 @@ type PurchaseEventInput = {
   city?: string | null
   /** Division — the closest match to Meta's "state" (st) field for a Bangladeshi address. */
   state?: string | null
+  /** website for checkout orders, chat for phone/Messenger/WhatsApp orders. */
+  actionSource?: "website" | "chat"
 }
 
 /**
@@ -53,10 +55,10 @@ type PurchaseEventInput = {
  * deduplicates the two into a single conversion.
  * Never throws — a failed/misconfigured CAPI call must not break checkout.
  */
-export async function sendPurchaseEvent(input: PurchaseEventInput): Promise<void> {
+export async function sendPurchaseEvent(input: PurchaseEventInput): Promise<boolean> {
   const accessToken = process.env.META_CAPI_ACCESS_TOKEN
   const datasetId = input.datasetId || process.env.NEXT_PUBLIC_META_PIXEL_ID
-  if (!accessToken || !datasetId) return
+  if (!accessToken || !datasetId) return false
 
   try {
     const userData: Record<string, unknown> = {}
@@ -83,7 +85,7 @@ export async function sendPurchaseEvent(input: PurchaseEventInput): Promise<void
           event_name: "Purchase",
           event_time: Math.floor(Date.now() / 1000),
           event_id: input.eventId,
-          action_source: "website",
+          action_source: input.actionSource || "website",
           event_source_url: input.eventSourceUrl,
           user_data: userData,
           custom_data: {
@@ -112,11 +114,14 @@ export async function sendPurchaseEvent(input: PurchaseEventInput): Promise<void
     if (!res.ok) {
       const errText = await res.text().catch(() => "")
       console.error("Meta Conversions API error", res.status, errText)
+      return false
     } else {
       const result = await res.json().catch(() => null)
       console.log("Meta Conversions API: Purchase event sent", result)
+      return true
     }
   } catch (err) {
     console.error("Meta Conversions API request failed", err)
+    return false
   }
 }

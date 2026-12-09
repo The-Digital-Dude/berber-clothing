@@ -192,6 +192,18 @@ export type SalesSummary = {
   returnedCount: number
   /** booked value of everything placed (items - discount), for the reconciliation tie-out */
   bookedValue: number
+  /** Total Order Value: items - discount of EVERY order placed (all statuses, no exchange orders, no shipping). */
+  orderValue: number
+  /** Total Delivered Value: the delivered part of those same orders (delivered + delivered share of partials). */
+  deliveredValue: number
+  /** value of cancelled orders */
+  cancelledValue: number
+  /** value of returned orders */
+  returnedValue: number
+  /** value of the undelivered units of settled partial deliveries */
+  undeliveredValue: number
+  /** extra money from exchange orders (counted in netSales, not in orderValue/deliveredValue) */
+  exchangeValue: number
 }
 
 export function summarize(orders: MetricOrder[], sources: Map<string, ExchangeSource>): SalesSummary {
@@ -199,6 +211,7 @@ export function summarize(orders: MetricOrder[], sources: Map<string, ExchangeSo
     placed: 0, byStatus: {}, deliveredOrders: 0, netSales: 0, grossSales: 0, discount: 0, cogs: 0, grossProfit: 0,
     margin: 0, units: 0, aov: 0, pipelineCount: 0, pipelineValue: 0, reviewCount: 0, reviewValue: 0,
     cancelledCount: 0, returnedCount: 0, bookedValue: 0,
+    orderValue: 0, deliveredValue: 0, cancelledValue: 0, returnedValue: 0, undeliveredValue: 0, exchangeValue: 0,
   }
   for (const o of orders) {
     const isExchange = o.orderType === "EXCHANGE"
@@ -212,7 +225,13 @@ export function summarize(orders: MetricOrder[], sources: Map<string, ExchangeSo
     s.discount += v.discount
     s.cogs += v.cogs
     s.units += v.units
-    if (isExchange) continue
+    if (isExchange) { s.exchangeValue += v.netSales; continue }
+    const full = Math.max(0, itemValue(o) - n(o.discount))
+    s.orderValue += full
+    s.deliveredValue += v.netSales
+    if (v.bucket === "CANCELLED") s.cancelledValue += full
+    if (v.bucket === "RETURNED") s.returnedValue += full
+    if (v.bucket === "SALE") s.undeliveredValue += Math.max(0, full - v.netSales)
     if (v.bucket === "SALE") s.deliveredOrders++
     if (v.bucket === "PIPELINE") { s.pipelineCount++; s.pipelineValue += v.openValue }
     if (v.bucket === "REVIEW") { s.reviewCount++; s.reviewValue += v.openValue }

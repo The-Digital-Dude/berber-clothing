@@ -12,7 +12,8 @@ function fbq(event: string, params?: Record<string, unknown>, eventID?: string) 
   if (typeof window === "undefined") return
   const w = window as any
   if (typeof w.fbq !== "function") return
-  if (eventID) w.fbq("track", event, params, { eventID })
+  if (event === "OrderPlaced") w.fbq("trackCustom", event, params, eventID ? { eventID } : undefined)
+  else if (eventID) w.fbq("track", event, params, { eventID })
   else w.fbq("track", event, params)
 }
 
@@ -74,10 +75,12 @@ export function trackPurchase(order: {
     value: order.total,
     items: order.items?.map((i) => ({ item_id: i.productId, item_name: i.name, price: i.price, quantity: i.quantity })),
   })
-  // eventID matches the order.id used server-side by the Conversions API
-  // Purchase event, so Meta deduplicates the two into one conversion.
+  // Not a Meta "Purchase": that is sent server-side only when the courier
+  // confirms delivery (lib/metaPurchase.ts), so cancelled/returned/partial
+  // orders never inflate revenue. This custom event still lets you build
+  // audiences and watch orders placed.
   fbq(
-    "Purchase",
+    "OrderPlaced",
     {
       content_ids: order.items?.map((i) => i.productId) || [],
       content_type: "product",
