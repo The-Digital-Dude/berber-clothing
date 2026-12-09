@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
 import { requireAdmin } from "@/lib/adminAuth"
 import { dhakaYear } from "@/lib/dhaka"
+import { sendPurchaseEvent } from "@/lib/metaConversionsApi"
 
 // Lets staff create an order on a customer's behalf — for orders taken over
 // phone, Facebook Messenger, or WhatsApp, which is how most small BD sellers
@@ -115,6 +116,26 @@ export async function POST(req: Request) {
       maxWait: 10000,
       timeout: 30000,
     })
+
+    // Phone / Messenger / WhatsApp orders are real sales Meta never sees through
+    // the browser Pixel. Send them server-side once, at creation (fire-and-forget).
+    ;(async () => {
+      const pixelSetting = await prisma.setting.findUnique({ where: { key: "meta_pixel_id" } }).catch(() => null)
+      await sendPurchaseEvent({
+        eventId: order.id,
+        value: Number(order.total),
+        email: order.guestEmail,
+        phone: address.phone,
+        eventSourceUrl: `${process.env.NEXT_PUBLIC_SITE_URL || "https://www.berber.clothing"}/order/${order.orderNumber}`,
+        datasetId: pixelSetting?.value || null,
+        contentIds: items.map((i: any) => i.productId),
+        externalId: order.userId || order.guestEmail || address.phone || null,
+        fullName: address.name || null,
+        city: address.district || null,
+        state: address.division || null,
+        actionSource: "chat",
+      })
+    })().catch(() => {})
 
     return NextResponse.json({ orderId: order.id })
   } catch (error: any) {

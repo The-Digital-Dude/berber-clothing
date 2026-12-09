@@ -1,5 +1,4 @@
 import prisma from "@/lib/prisma"
-import { sendDeliveredPurchases } from "@/lib/metaPurchase"
 import { createAdminNotification } from "@/lib/adminNotifications"
 import { sendOrderStatusUpdate } from "@/lib/email"
 import { getCollectedAmountFromPayouts } from "@/lib/steadfast"
@@ -172,8 +171,6 @@ export async function confirmPartialDelivery(
         : `Delivered: ${delivered.join(", ")}.${returned.length ? ` Not delivered and returning to us: ${returned.join(", ")}.` : ""}${cash != null ? ` Cash collected by the courier: Tk ${Math.round(cash)}.` : ""}`,
     }).catch(() => {})
   }
-  // Tell Meta about the real delivered value (see lib/metaPurchase.ts)
-  await sendDeliveredPurchases(5).catch(() => {})
   return { ok: true }
 }
 

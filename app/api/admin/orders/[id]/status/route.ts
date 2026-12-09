@@ -6,7 +6,6 @@ import { buildWhatsAppMessage, buildWaLink, sendWhatsAppMessage } from "@/lib/wh
 import { processReferral } from "@/lib/referral"
 import { clawbackPointsForOrder } from "@/lib/loyalty"
 import { createAdminNotification } from "@/lib/adminNotifications"
-import { sendDeliveredPurchases } from "@/lib/metaPurchase"
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { error } = await requireAdmin()
@@ -123,7 +122,6 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       // Email notification (fire-and-forget)
       const toEmail = order.user?.email || order.guestEmail
       const customerName = order.user?.name || order.shippingName
-      if (status === "DELIVERED") await sendDeliveredPurchases(5).catch(() => {})
       if (toEmail) {
         if (status === "SHIPPED") {
           sendShippingDispatched({
