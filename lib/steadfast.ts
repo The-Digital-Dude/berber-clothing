@@ -217,6 +217,8 @@ export async function createConsignment(order: SteadfastOrder): Promise<Steadfas
     recipient_address: sanitizePackzyText(order.recipient_address, 490),
     cod_amount: Math.round(Number(order.cod_amount) || 0),
     ...(order.note ? { note: sanitizePackzyText(order.note, 480) } : {}),
+    // Exchange parcel: the rider delivers this one and brings the old item back.
+    ...(order.exchange ? { exchange: true } : {}),
   }
 
   const res = await fetch(`${config.baseUrl}/create_order`, {
@@ -250,6 +252,7 @@ export async function bulkCreate(orders: SteadfastOrder[]): Promise<SteadfastCon
     recipient_address: sanitizePackzyText(order.recipient_address, 490),
     cod_amount: Math.round(Number(order.cod_amount) || 0),
     ...(order.note ? { note: sanitizePackzyText(order.note, 480) } : {}),
+    ...(order.exchange ? { exchange: true } : {}),
   }))
 
   const res = await fetch(`${config.baseUrl}/create_order/bulk-order`, {

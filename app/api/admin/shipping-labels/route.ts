@@ -48,6 +48,7 @@ export async function POST(req: NextRequest) {
             recipient_address: `${order.shippingAddress}, ${order.shippingArea}, ${order.shippingDistrict}`,
             cod_amount: order.paymentMethod === "COD" ? Number(order.total) : 0,
             note: order.note || "",
+            ...(order.orderType === "EXCHANGE" ? { exchange: true } : {}),
           }),
         })
         apiResponse = await res.json()
