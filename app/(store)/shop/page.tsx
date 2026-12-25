@@ -114,7 +114,11 @@ export default async function ShopPage({
     description: activeCategory?.description || "Curated modern formalwear and suits by Berber Clothing.",
   }
 
+  // The women's pages get a soft pink backdrop.
+  const isWomen = category === "women" || category === "trench-coat"
+
   return (
+    <div className={isWomen ? "bg-pink-50" : undefined}>
     <div className="container mx-auto px-4 py-8 md:py-12 animate-in fade-in duration-500">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbsJsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionJsonLd) }} />
@@ -144,6 +148,7 @@ export default async function ShopPage({
           <ShopProductGrid />
         </Suspense>
       </div>
+    </div>
     </div>
   )
 }

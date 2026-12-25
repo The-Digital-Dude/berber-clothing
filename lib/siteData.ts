@@ -19,8 +19,9 @@ const fetchSettings = unstable_cache(
 export const getSettings = cache(async (keys: string[]) => fetchSettings([...keys].sort()))
 
 export const getNavCategories = unstable_cache(
-  async () =>
-    prisma.category.findMany({
+  async () => {
+    const hasLive = { _count: { select: { products: { where: { isActive: true } } } } }
+    const categories = await prisma.category.findMany({
       where: {
         isActive: true,
         showOnNavbar: true,
@@ -29,14 +30,23 @@ export const getNavCategories = unstable_cache(
       },
       orderBy: { sortOrder: "asc" },
       select: {
-        id: true, name: true, slug: true, image: true, description: true,
+        id: true, name: true, slug: true, image: true, description: true, ...hasLive,
         children: {
           where: { isActive: true, slug: { notIn: ["waistcoat", "trousers"] } },
           orderBy: { sortOrder: "asc" },
-          select: { id: true, name: true, slug: true, image: true, description: true },
+          select: { id: true, name: true, slug: true, image: true, description: true, ...hasLive },
         },
       },
-    }),
+    })
+    // Categories with nothing live stay out of the menu.
+    return categories
+      .map(({ _count, children, ...cat }) => ({
+        own: _count.products,
+        cat: { ...cat, children: children.filter((c) => c._count.products > 0).map(({ _count: _, ...c }) => c) },
+      }))
+      .filter(({ own, cat }) => own > 0 || cat.children.length > 0)
+      .map(({ cat }) => cat)
+  },
   ["nav-categories"],
   { revalidate: 3600, tags: ["nav-categories"] }
 )

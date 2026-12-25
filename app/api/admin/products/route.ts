@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { revalidatePath } from "next/cache"
+import { revalidatePath, revalidateTag } from "next/cache"
 import prisma from "@/lib/prisma"
 import { requireAdmin } from "@/lib/adminAuth"
 
@@ -76,6 +76,7 @@ export async function POST(req: Request) {
 
     revalidatePath("/")
     revalidatePath("/shop")
+    revalidateTag("nav-categories", { expire: 0 })
     revalidatePath("/sets")
     revalidatePath(`/shop/${product.slug}`)
     return NextResponse.json(product, { status: 201 })

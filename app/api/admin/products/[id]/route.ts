@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { revalidatePath } from "next/cache"
+import { revalidatePath, revalidateTag } from "next/cache"
 import prisma from "@/lib/prisma"
 import { requireAdmin } from "@/lib/adminAuth"
 import { notifyStockAlerts } from "@/lib/stockAlert"
@@ -187,6 +187,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     revalidatePath(`/admin/products/${id}`)
     revalidatePath("/")
     revalidatePath("/shop")
+    revalidateTag("nav-categories", { expire: 0 })
     revalidatePath("/sets")
     revalidatePath(`/shop/${product.slug}`)
     return NextResponse.json({ ...product, warning: warningMessage })
@@ -232,6 +233,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     })
     revalidatePath("/")
     revalidatePath("/shop")
+    revalidateTag("nav-categories", { expire: 0 })
     revalidatePath("/sets")
     return NextResponse.json(updated)
   } catch (error: any) {

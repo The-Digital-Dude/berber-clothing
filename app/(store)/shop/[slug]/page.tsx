@@ -605,7 +605,7 @@ export default async function ProductDetailPage({
                 <AccordionItem value="details" className="border-berber-border">
                   <AccordionTrigger className="text-sm font-bold uppercase tracking-widest hover:text-berber-gold hover:no-underline">Details</AccordionTrigger>
                   <AccordionContent>
-                    <div className="prose prose-sm text-berber-text-muted max-w-none" dangerouslySetInnerHTML={{ __html: product.description || "No description provided." }} />
+                    <div className="prose prose-sm text-berber-text-muted max-w-none whitespace-pre-line" dangerouslySetInnerHTML={{ __html: product.description || "No description provided." }} />
                     {product.tags && (
                       <div className="flex flex-wrap gap-2 mt-6">
                         {product.tags.split(',').map((tag: string) => (

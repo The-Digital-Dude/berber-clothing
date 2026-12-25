@@ -11,23 +11,31 @@ import BespokeShowcaseSection from "@/components/store/BespokeShowcaseSection";
 export const revalidate = 600
 
 export default async function StoreHomepage() {
-  const [banners, categories, newArrivals, featuredProducts] = await Promise.all([
+  const [banners, allCategories, newArrivals, featuredProducts] = await Promise.all([
     prisma.banner.findMany({ where: { isActive: true }, orderBy: { sortOrder: 'asc' } }).catch(() => []),
-    prisma.category.findMany({ where: { isActive: true, showOnHomepage: true }, orderBy: { sortOrder: 'asc' } }).catch(() => []),
+    prisma.category.findMany({
+      where: { isActive: true, showOnHomepage: true },
+      orderBy: { sortOrder: 'asc' },
+      include: { children: { where: { isActive: true }, select: { id: true } } },
+    }).catch(() => []),
     prisma.product.findMany({ where: { isActive: true }, include: { category: true, images: true, variants: true }, take: 8, orderBy: { createdAt: 'desc' } }).catch(() => []),
     prisma.product.findMany({ where: { isActive: true, isFeatured: true }, include: { category: true, images: true, variants: true }, take: 4, orderBy: { createdAt: 'desc' } }).catch(() => [])
   ]);
 
-  const categoryProducts = await Promise.all(
-    categories.map((cat) =>
+  // A parent category (e.g. Women) shows its subcategories' products too.
+  const rows = await Promise.all(
+    allCategories.map((cat: any) =>
       prisma.product.findMany({
-        where: { isActive: true, categoryId: cat.id },
+        where: { isActive: true, categoryId: { in: [cat.id, ...(cat.children ?? []).map((c: any) => c.id)] } },
         include: { category: true, images: true, variants: true },
         take: 4,
         orderBy: { createdAt: 'desc' },
       }).catch(() => [])
     )
   );
+  // Categories with nothing live stay hidden, so no tile leads to an empty page.
+  const categories = allCategories.filter((_, i) => rows[i].length > 0);
+  const categoryProducts = rows.filter((r) => r.length > 0);
 
   const heroBanner = banners[0] || {
     title: "Wear Your Story",
@@ -91,7 +99,7 @@ export default async function StoreHomepage() {
                       {cat.name.charAt(0)}
                     </div>
                   )}
-                  <div className="absolute inset-0 bg-black/20 group-hover:border-2 border-berber-gold transition-all duration-300 rounded-xl" />
+                  <div className={`absolute inset-0 group-hover:border-2 transition-all duration-300 rounded-xl ${cat.slug === "women" ? "bg-gradient-to-t from-pink-600/60 via-pink-300/25 to-pink-200/20 border-pink-400" : "bg-black/20 border-berber-gold"}`} />
                   <div className="absolute bottom-4 left-0 right-0 text-center">
                     <h3 className="text-white font-bold tracking-wide uppercase text-sm">{cat.name}</h3>
                   </div>
@@ -118,16 +126,19 @@ export default async function StoreHomepage() {
       {categories.map((cat: any, idx: number) => {
         const products = categoryProducts[idx]
         if (!products || products.length === 0) return null
+        const isWomen = cat.slug === "women"
         return (
-          <section key={cat.id} className="py-16 container mx-auto px-4">
-            <div className="flex items-end justify-between mb-10 border-b border-berber-border pb-4">
-              <h2 className="text-3xl md:text-4xl font-heading font-bold text-berber-black">{cat.name}</h2>
-              <Link href={`/shop?category=${cat.slug}`} className="text-sm font-medium hover:text-berber-gold transition-colors pb-1">
-                See All &rarr;
-              </Link>
-            </div>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-10">
-              {serialize(products).map((product: any) => <ProductCard key={product.id} product={product} />)}
+          <section key={cat.id} className={isWomen ? "bg-pink-50" : undefined}>
+            <div className="py-16 container mx-auto px-4">
+              <div className={`flex items-end justify-between mb-10 border-b pb-4 ${isWomen ? "border-pink-200" : "border-berber-border"}`}>
+                <h2 className={`text-3xl md:text-4xl font-heading font-bold ${isWomen ? "text-pink-900" : "text-berber-black"}`}>{cat.name}</h2>
+                <Link href={`/shop?category=${cat.slug}`} className={`text-sm font-medium transition-colors pb-1 ${isWomen ? "text-pink-800 hover:text-pink-600" : "hover:text-berber-gold"}`}>
+                  See All &rarr;
+                </Link>
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-10">
+                {serialize(products).map((product: any) => <ProductCard key={product.id} product={product} />)}
+              </div>
             </div>
           </section>
         )
